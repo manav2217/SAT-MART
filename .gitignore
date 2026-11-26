@@ -1,0 +1,23 @@
+# Secrets
+config/env.json
+sync_agent/config.json
+supabase/.env
+supabase/.temp/
+
+# Flutter / Dart
+**/.dart_tool/
+**/build/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+# Library package: lock not committed (apps keep theirs)
+packages/*/pubspec.lock
+**/ios/Pods/
+**/.idea/
+*.iml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+.DS_Store

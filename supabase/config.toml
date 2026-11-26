@@ -1,0 +1,18 @@
+# Minimal Supabase CLI config for SAT MART.
+# `supabase link --project-ref <your-ref>` connects this folder to your cloud project.
+project_id = "sat-mart"
+
+# Sample catalog. Applied only with `supabase db push --include-seed` (or `supabase db reset` locally).
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[functions.create-order]
+verify_jwt = true
+
+[functions.verify-payment]
+verify_jwt = true
+
+# Razorpay calls this without a Supabase JWT; the handler checks Razorpay's signature instead.
+[functions.razorpay-webhook]
+verify_jwt = false
