@@ -24,3 +24,11 @@ __pycache__/
 
 # Turnover Center reference files (may contain shop network details)
 toc_reference/
+
+# Firebase config files (download from the Firebase console; keep per machine)
+**/google-services.json
+**/GoogleService-Info.plist
+apps/owner_dashboard/web/firebase-config.js
+
+# Metadata which have condidential data and keys
+metadata

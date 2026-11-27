@@ -16,3 +16,7 @@ verify_jwt = true
 # Razorpay calls this without a Supabase JWT; the handler checks Razorpay's signature instead.
 [functions.razorpay-webhook]
 verify_jwt = false
+
+# Called by the orders_notify database trigger; checks x-webhook-secret instead of a user JWT.
+[functions.notify]
+verify_jwt = false

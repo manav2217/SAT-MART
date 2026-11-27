@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:sat_core/sat_core.dart';
 
+import '../push.dart';
+import '../widgets/notifications_button.dart';
+
 import 'categories_screen.dart';
 import 'items_screen.dart';
 import 'orders_screen.dart';
@@ -21,9 +24,14 @@ class DashboardShell extends StatefulWidget {
 class _DashboardShellState extends State<DashboardShell> {
   int _index = 0;
   int _newOrders = 0;
-  final Set<String> _seenNew = {};
-  bool _firstEvent = true;
+  int? _lastNotificationId;
+  StreamSubscription<List<Map<String, dynamic>>>? _notifSub;
   StreamSubscription<List<Map<String, dynamic>>>? _sub;
+  final _push = DashboardPush();
+
+  void _onPushChanged() {
+    if (mounted) setState(() {});
+  }
 
   static const _sections = [
     (Icons.dashboard_outlined, 'Overview'),
@@ -37,7 +45,21 @@ class _DashboardShellState extends State<DashboardShell> {
   @override
   void initState() {
     super.initState();
-    // Live count of new (unconfirmed) orders + a popup when one arrives.
+    _push.addListener(_onPushChanged);
+    _push.onOpenOrder = (orderId) {
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('Order')),
+            body: OrderDetail(orderId: orderId),
+          ),
+        ),
+      );
+    };
+    _push.init();
+    // Live count of new (unconfirmed) orders for the Orders badge.
     // Filter client-side: a server-side status filter would never drop an
     // order whose status changes away from "placed".
     _sub = supa
@@ -46,28 +68,49 @@ class _DashboardShellState extends State<DashboardShell> {
         .order('created_at', ascending: false)
         .limit(200)
         .listen((all) {
-      final rows = all.where((r) => r['status'] == 'placed').toList();
-      final ids = rows.map((r) => r['id'] as String).toSet();
-      final fresh = ids.difference(_seenNew);
-      if (!_firstEvent && fresh.isNotEmpty && mounted) {
-        final o = Order.fromJson(rows.firstWhere((r) => fresh.contains(r['id'])));
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          duration: const Duration(seconds: 8),
-          content: Text('New order ${o.displayNo} · ${rupees(o.total)} · ${o.customerName ?? ''}'),
-          action: SnackBarAction(label: 'View', onPressed: () => setState(() => _index = 1)),
-        ));
-      }
-      _firstEvent = false;
-      _seenNew
-        ..clear()
-        ..addAll(ids);
-      if (mounted) setState(() => _newOrders = ids.length);
-    });
+          final count = all.where((r) => r['status'] == 'placed').length;
+          if (mounted) setState(() => _newOrders = count);
+        });
+
+    // In-page bar for new notifications. Uses the notification list (written at
+    // commit with the final total), not the raw order row, which is created
+    // before its total is filled in and would show Rs 0.
+    _notifSub = supa
+        .from('staff_notifications')
+        .stream(primaryKey: ['id'])
+        .order('id', ascending: false)
+        .limit(20)
+        .listen((rows) {
+          final maxId = rows.isEmpty ? 0 : (rows.first['id'] as num).toInt();
+          final seen = _lastNotificationId;
+          _lastNotificationId = maxId;
+          if (seen == null || !mounted) {
+            return; // first load: don't announce old ones
+          }
+          final fresh =
+              rows.where((r) => (r['id'] as num).toInt() > seen).toList();
+          if (fresh.isEmpty) return;
+          final n = fresh.first;
+          final orderId = n['order_id'] as String?;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            duration: const Duration(seconds: 8),
+            content:
+                Text([n['title'], n['body']].whereType<String>().join(' · ')),
+            action: orderId == null
+                ? null
+                : SnackBarAction(
+                    label: 'View',
+                    onPressed: () => _push.onOpenOrder?.call(orderId)),
+          ));
+        }, onError: (_) {});
   }
 
   @override
   void dispose() {
     _sub?.cancel();
+    _notifSub?.cancel();
+    _push.removeListener(_onPushChanged);
+    _push.dispose();
     super.dispose();
   }
 
@@ -82,7 +125,9 @@ class _DashboardShellState extends State<DashboardShell> {
 
   Widget _icon(int i) {
     final icon = Icon(_sections[i].$1);
-    if (i == 1 && _newOrders > 0) return Badge(label: Text('$_newOrders'), child: icon);
+    if (i == 1 && _newOrders > 0) {
+      return Badge(label: Text('$_newOrders'), child: icon);
+    }
     return icon;
   }
 
@@ -93,17 +138,23 @@ class _DashboardShellState extends State<DashboardShell> {
     final account = PopupMenuButton<String>(
       icon: const Icon(Icons.account_circle_outlined),
       itemBuilder: (_) => [
-        PopupMenuItem(enabled: false, child: Text(widget.profile.fullName ?? widget.profile.email ?? '')),
+        PopupMenuItem(
+            enabled: false,
+            child: Text(widget.profile.fullName ?? widget.profile.email ?? '')),
         const PopupMenuItem(value: 'out', child: Text('Sign out')),
       ],
       onSelected: (v) {
-        if (v == 'out') supa.auth.signOut();
+        if (v == 'out') {
+          // Stop sending this account's order alerts to this browser.
+          _push.disable().whenComplete(() => supa.auth.signOut());
+        }
       },
     );
 
     if (!wide) {
       return Scaffold(
-        appBar: AppBar(title: title, actions: [account]),
+        appBar: AppBar(
+            title: title, actions: [NotificationsButton(push: _push), account]),
         drawer: NavigationDrawer(
           selectedIndex: _index,
           onDestinationSelected: (i) {
@@ -113,7 +164,8 @@ class _DashboardShellState extends State<DashboardShell> {
           children: [
             const SizedBox(height: 16),
             for (var i = 0; i < _sections.length; i++)
-              NavigationDrawerDestination(icon: _icon(i), label: Text(_sections[i].$2)),
+              NavigationDrawerDestination(
+                  icon: _icon(i), label: Text(_sections[i].$2)),
           ],
         ),
         body: _page(),
@@ -129,17 +181,23 @@ class _DashboardShellState extends State<DashboardShell> {
             onDestinationSelected: (i) => setState(() => _index = i),
             leading: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Icon(Icons.storefront, color: Theme.of(context).colorScheme.primary, size: 32),
+              child: Icon(Icons.storefront,
+                  color: Theme.of(context).colorScheme.primary, size: 32),
             ),
             destinations: [
               for (var i = 0; i < _sections.length; i++)
-                NavigationRailDestination(icon: _icon(i), label: Text(_sections[i].$2)),
+                NavigationRailDestination(
+                    icon: _icon(i), label: Text(_sections[i].$2)),
             ],
           ),
           const VerticalDivider(width: 1),
           Expanded(
             child: Scaffold(
-              appBar: AppBar(title: title, actions: [account, const SizedBox(width: 8)]),
+              appBar: AppBar(title: title, actions: [
+                NotificationsButton(push: _push),
+                account,
+                const SizedBox(width: 8)
+              ]),
               body: _page(),
             ),
           ),

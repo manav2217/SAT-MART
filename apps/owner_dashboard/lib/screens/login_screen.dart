@@ -20,7 +20,8 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await supa.auth.signInWithPassword(email: _email.text.trim(), password: _password.text);
+      await supa.auth.signInWithPassword(
+          email: _email.text.trim(), password: _password.text);
     } catch (e) {
       setState(() => _error = friendlyError(e));
     } finally {
@@ -43,9 +44,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.storefront, size: 40, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.storefront,
+                        size: 40, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(height: 8),
-                    Text('${AppConfig.storeName} Dashboard', style: t.titleLarge, textAlign: TextAlign.center),
+                    Text('${AppConfig.storeName} Dashboard',
+                        style: t.titleLarge, textAlign: TextAlign.center),
                     const SizedBox(height: 24),
                     TextField(
                       controller: _email,
@@ -64,7 +67,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     if (_error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
-                        child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                        child: Text(_error!,
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error)),
                       ),
                     const SizedBox(height: 20),
                     FilledButton(

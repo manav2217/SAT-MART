@@ -11,9 +11,11 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
-  late Future<List<ProductCategory>> _future = CatalogApi.categories(activeOnly: false);
+  late Future<List<ProductCategory>> _future =
+      CatalogApi.categories(activeOnly: false);
 
-  void _reload() => setState(() => _future = CatalogApi.categories(activeOnly: false));
+  void _reload() =>
+      setState(() => _future = CatalogApi.categories(activeOnly: false));
 
   Future<void> _edit([ProductCategory? c]) async {
     final name = TextEditingController(text: c?.name);
@@ -32,24 +34,35 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text('Turnover Center group: ${c!.externalId}'),
                 ),
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'Name shown in app')),
+              TextField(
+                  controller: name,
+                  decoration:
+                      const InputDecoration(labelText: 'Name shown in app')),
               const SizedBox(height: 12),
               TextField(
                 controller: sort,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Sort order (lower shows first)'),
+                decoration: const InputDecoration(
+                    labelText: 'Sort order (lower shows first)'),
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save')),
         ],
       ),
     );
     if (ok != true || name.text.trim().isEmpty) return;
-    final values = {'name': name.text.trim(), 'sort_order': int.tryParse(sort.text) ?? 0};
+    final values = {
+      'name': name.text.trim(),
+      'sort_order': int.tryParse(sort.text) ?? 0
+    };
     try {
       if (c == null) {
         await supa.from('categories').insert(values);
@@ -82,8 +95,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       body: FutureBuilder<List<ProductCategory>>(
         future: _future,
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text(friendlyError(snap.error!)));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (snap.hasError) {
+            return Center(child: Text(friendlyError(snap.error!)));
+          }
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final list = snap.data!;
           return ListView.separated(
             padding: const EdgeInsets.only(bottom: 80),
@@ -94,9 +111,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               return ListTile(
                 leading: CircleAvatar(child: Text('${c.sortOrder}')),
                 title: Text(c.name),
-                subtitle: Text(c.externalId == null ? 'Created in dashboard' : 'From Turnover Center · ${c.externalId}'),
+                subtitle: Text(c.externalId == null
+                    ? 'Created in dashboard'
+                    : 'From Turnover Center · ${c.externalId}'),
                 onTap: () => _edit(c),
-                trailing: Switch(value: c.isActive, onChanged: (v) => _setActive(c, v)),
+                trailing: Switch(
+                    value: c.isActive, onChanged: (v) => _setActive(c, v)),
               );
             },
           );

@@ -55,7 +55,10 @@ class _ItemsScreenState extends State<ItemsScreen> {
       var q = supa.from('items').select(itemSelect);
       if (_categoryId != null) q = q.eq('category_id', _categoryId!);
       final s = _search.trim().replaceAll(RegExp(r'[,()%]'), ' ');
-      if (s.isNotEmpty) q = q.or('name.ilike.%$s%,brand.ilike.%$s%,barcode.eq.$s,external_id.eq.$s');
+      if (s.isNotEmpty) {
+        q = q.or(
+            'name.ilike.%$s%,brand.ilike.%$s%,barcode.eq.$s,external_id.eq.$s');
+      }
       switch (_filter) {
         case _ItemFilter.lowStock:
           q = q.gt('stock', 0).lte('stock', 5);
@@ -70,7 +73,8 @@ class _ItemsScreenState extends State<ItemsScreen> {
         case _ItemFilter.all:
           break;
       }
-      final rows = await q.order('name').range(_items.length, _items.length + _page - 1);
+      final rows =
+          await q.order('name').range(_items.length, _items.length + _page - 1);
       final page = rows.map(Item.fromJson).toList();
       if (!mounted) return;
       setState(() {
@@ -87,7 +91,11 @@ class _ItemsScreenState extends State<ItemsScreen> {
   Future<void> _toggle(Item item, String field, bool value) async {
     try {
       await supa.from('items').update({field: value}).eq('id', item.id);
-      final row = await supa.from('items').select(itemSelect).eq('id', item.id).single();
+      final row = await supa
+          .from('items')
+          .select(itemSelect)
+          .eq('id', item.id)
+          .single();
       final i = _items.indexWhere((x) => x.id == item.id);
       if (i >= 0 && mounted) setState(() => _items[i] = Item.fromJson(row));
     } catch (e) {
@@ -125,7 +133,8 @@ class _ItemsScreenState extends State<ItemsScreen> {
                   onChanged: (v) {
                     _search = v;
                     _debounce?.cancel();
-                    _debounce = Timer(const Duration(milliseconds: 350), _reload);
+                    _debounce =
+                        Timer(const Duration(milliseconds: 350), _reload);
                   },
                 ),
               ),
@@ -135,8 +144,10 @@ class _ItemsScreenState extends State<ItemsScreen> {
                   initialValue: _categoryId,
                   decoration: const InputDecoration(labelText: 'Category'),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('All categories')),
-                    for (final c in _categories) DropdownMenuItem(value: c.id, child: Text(c.name)),
+                    const DropdownMenuItem(
+                        value: null, child: Text('All categories')),
+                    for (final c in _categories)
+                      DropdownMenuItem(value: c.id, child: Text(c.name)),
                   ],
                   onChanged: (v) {
                     _categoryId = v;
@@ -148,11 +159,17 @@ class _ItemsScreenState extends State<ItemsScreen> {
                 showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: _ItemFilter.all, label: Text('All')),
-                  ButtonSegment(value: _ItemFilter.lowStock, label: Text('Low stock')),
-                  ButtonSegment(value: _ItemFilter.outOfStock, label: Text('Out of stock')),
-                  ButtonSegment(value: _ItemFilter.hidden, label: Text('Hidden')),
-                  ButtonSegment(value: _ItemFilter.featured, label: Text('Offers')),
-                  ButtonSegment(value: _ItemFilter.noImage, label: Text('No photo')),
+                  ButtonSegment(
+                      value: _ItemFilter.lowStock, label: Text('Low stock')),
+                  ButtonSegment(
+                      value: _ItemFilter.outOfStock,
+                      label: Text('Out of stock')),
+                  ButtonSegment(
+                      value: _ItemFilter.hidden, label: Text('Hidden')),
+                  ButtonSegment(
+                      value: _ItemFilter.featured, label: Text('Offers')),
+                  ButtonSegment(
+                      value: _ItemFilter.noImage, label: Text('No photo')),
                 ],
                 selected: {_filter},
                 onSelectionChanged: (v) {
@@ -172,7 +189,9 @@ class _ItemsScreenState extends State<ItemsScreen> {
         Expanded(
           child: NotificationListener<ScrollNotification>(
             onNotification: (n) {
-              if (n.metrics.pixels > n.metrics.maxScrollExtent - 300) _loadMore();
+              if (n.metrics.pixels > n.metrics.maxScrollExtent - 300) {
+                _loadMore();
+              }
               return false;
             },
             child: ListView.separated(
@@ -180,7 +199,9 @@ class _ItemsScreenState extends State<ItemsScreen> {
               separatorBuilder: (_, __) => const Divider(height: 1),
               itemBuilder: (_, i) {
                 if (i >= _items.length) {
-                  return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+                  return const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()));
                 }
                 final it = _items[i];
                 final hidden = !it.isActive || it.discontinued;
@@ -194,9 +215,11 @@ class _ItemsScreenState extends State<ItemsScreen> {
                             height: 44,
                             color: scheme.surfaceContainerHighest,
                             child: const Icon(Icons.image_outlined))
-                        : Image.network(it.imageUrl!, width: 44, height: 44, fit: BoxFit.cover),
+                        : Image.network(it.imageUrl!,
+                            width: 44, height: 44, fit: BoxFit.cover),
                   ),
-                  title: Text(it.name, style: TextStyle(color: hidden ? scheme.outline : null)),
+                  title: Text(it.name,
+                      style: TextStyle(color: hidden ? scheme.outline : null)),
                   subtitle: Text([
                     if (it.externalId != null) it.externalId!,
                     if (it.categoryName != null) it.categoryName!,
@@ -211,21 +234,31 @@ class _ItemsScreenState extends State<ItemsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(rupees(it.price), style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text(rupees(it.price),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
                           Text('Stock ${formatQty(it.stock)}',
-                              style: TextStyle(fontSize: 12, color: it.stock <= 5 ? scheme.error : null)),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: it.stock <= 5 ? scheme.error : null)),
                         ],
                       ),
                       Tooltip(
                         message: 'Show in offers',
                         child: IconButton(
-                          icon: Icon(it.isFeatured ? Icons.star : Icons.star_border, color: Colors.amber.shade700),
-                          onPressed: () => _toggle(it, 'is_featured', !it.isFeatured),
+                          icon: Icon(
+                              it.isFeatured ? Icons.star : Icons.star_border,
+                              color: Colors.amber.shade700),
+                          onPressed: () =>
+                              _toggle(it, 'is_featured', !it.isFeatured),
                         ),
                       ),
                       Tooltip(
-                        message: it.isActive ? 'Visible in app' : 'Hidden from app',
-                        child: Switch(value: it.isActive, onChanged: (v) => _toggle(it, 'is_active', v)),
+                        message:
+                            it.isActive ? 'Visible in app' : 'Hidden from app',
+                        child: Switch(
+                            value: it.isActive,
+                            onChanged: (v) => _toggle(it, 'is_active', v)),
                       ),
                     ],
                   ),
@@ -257,9 +290,12 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
   late final _unit = TextEditingController(text: widget.item?.unit);
   late final _desc = TextEditingController(text: widget.item?.description);
   late final _barcode = TextEditingController(text: widget.item?.barcode);
-  late final _price = TextEditingController(text: widget.item == null ? '' : formatQty(widget.item!.price));
-  late final _mrp = TextEditingController(text: widget.item == null ? '' : formatQty(widget.item!.mrp));
-  late final _stock = TextEditingController(text: widget.item == null ? '' : formatQty(widget.item!.stock));
+  late final _price = TextEditingController(
+      text: widget.item == null ? '' : formatQty(widget.item!.price));
+  late final _mrp = TextEditingController(
+      text: widget.item == null ? '' : formatQty(widget.item!.mrp));
+  late final _stock = TextEditingController(
+      text: widget.item == null ? '' : formatQty(widget.item!.stock));
   late String? _categoryId = widget.item?.categoryId;
   late String? _imageUrl = widget.item?.imageUrl;
   late bool _featured = widget.item?.isFeatured ?? false;
@@ -270,19 +306,24 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
   bool get _synced => widget.item?.isSynced ?? false;
 
   Future<void> _pickImage() async {
-    final res = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+    final res = await FilePicker.platform
+        .pickFiles(type: FileType.image, withData: true);
     final file = res?.files.single;
     if (file == null || file.bytes == null) return;
     setState(() => _uploading = true);
     try {
       final ext = (file.extension ?? 'jpg').toLowerCase();
-      final path = 'items/${DateTime.now().millisecondsSinceEpoch}-${file.name.hashCode.abs()}.$ext';
+      final path =
+          'items/${DateTime.now().millisecondsSinceEpoch}-${file.name.hashCode.abs()}.$ext';
       await supa.storage.from('product-images').uploadBinary(
             path,
             file.bytes!,
-            fileOptions: FileOptions(contentType: 'image/${ext == 'jpg' ? 'jpeg' : ext}', upsert: true),
+            fileOptions: FileOptions(
+                contentType: 'image/${ext == 'jpg' ? 'jpeg' : ext}',
+                upsert: true),
           );
-      setState(() => _imageUrl = supa.storage.from('product-images').getPublicUrl(path));
+      setState(() =>
+          _imageUrl = supa.storage.from('product-images').getPublicUrl(path));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -323,7 +364,8 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
     }
   }
 
-  String? _number(String? v) => double.tryParse(v ?? '') == null ? 'Enter a number' : null;
+  String? _number(String? v) =>
+      double.tryParse(v ?? '') == null ? 'Enter a number' : null;
 
   @override
   Widget build(BuildContext context) {
@@ -347,7 +389,8 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                       color: Theme.of(context).colorScheme.secondaryContainer,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text('Synced from Turnover Center (${widget.item!.externalId}). '
+                    child: Text(
+                        'Synced from Turnover Center (${widget.item!.externalId}). '
                         'Name, price, MRP and stock are updated automatically. Change them in Turnover Center.'),
                   ),
                 Row(
@@ -359,7 +402,9 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                         width: 110,
                         height: 110,
                         decoration: BoxDecoration(
-                          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                          border: Border.all(
+                              color:
+                                  Theme.of(context).colorScheme.outlineVariant),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         clipBehavior: Clip.antiAlias,
@@ -368,7 +413,10 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                             : _imageUrl == null
                                 ? const Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [Icon(Icons.add_a_photo_outlined), Text('Add photo')],
+                                    children: [
+                                      Icon(Icons.add_a_photo_outlined),
+                                      Text('Add photo')
+                                    ],
                                   )
                                 : Image.network(_imageUrl!, fit: BoxFit.cover),
                       ),
@@ -380,21 +428,27 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                           TextFormField(
                             controller: _name,
                             enabled: !_synced,
-                            decoration: const InputDecoration(labelText: 'Name'),
-                            validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
+                            decoration:
+                                const InputDecoration(labelText: 'Name'),
+                            validator: (v) =>
+                                (v ?? '').trim().isEmpty ? 'Required' : null,
                           ),
                           gap,
                           Row(
                             children: [
                               Expanded(
                                 child: TextFormField(
-                                    controller: _brand, decoration: const InputDecoration(labelText: 'Brand')),
+                                    controller: _brand,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Brand')),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: TextFormField(
                                     controller: _unit,
-                                    decoration: const InputDecoration(labelText: 'Pack size', hintText: '500 g')),
+                                    decoration: const InputDecoration(
+                                        labelText: 'Pack size',
+                                        hintText: '500 g')),
                               ),
                             ],
                           ),
@@ -410,19 +464,26 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                       child: TextFormField(
                         controller: _price,
                         enabled: !_synced,
-                        decoration: const InputDecoration(labelText: 'Selling price ₹'),
+                        decoration:
+                            const InputDecoration(labelText: 'Selling price ₹'),
                         validator: _synced ? null : _number,
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: TextFormField(
-                          controller: _mrp, enabled: !_synced, decoration: const InputDecoration(labelText: 'MRP ₹')),
+                          controller: _mrp,
+                          enabled: !_synced,
+                          decoration:
+                              const InputDecoration(labelText: 'MRP ₹')),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: TextFormField(
-                          controller: _stock, enabled: !_synced, decoration: const InputDecoration(labelText: 'Stock')),
+                          controller: _stock,
+                          enabled: !_synced,
+                          decoration:
+                              const InputDecoration(labelText: 'Stock')),
                     ),
                   ],
                 ),
@@ -431,11 +492,17 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String?>(
-                        initialValue: widget.categories.any((c) => c.id == _categoryId) ? _categoryId : null,
-                        decoration: const InputDecoration(labelText: 'Category'),
+                        initialValue:
+                            widget.categories.any((c) => c.id == _categoryId)
+                                ? _categoryId
+                                : null,
+                        decoration:
+                            const InputDecoration(labelText: 'Category'),
                         items: [
-                          const DropdownMenuItem(value: null, child: Text('None')),
-                          for (final c in widget.categories) DropdownMenuItem(value: c.id, child: Text(c.name)),
+                          const DropdownMenuItem(
+                              value: null, child: Text('None')),
+                          for (final c in widget.categories)
+                            DropdownMenuItem(value: c.id, child: Text(c.name)),
                         ],
                         onChanged: (v) => setState(() => _categoryId = v),
                       ),
@@ -445,7 +512,8 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                       child: TextFormField(
                           controller: _barcode,
                           enabled: !_synced,
-                          decoration: const InputDecoration(labelText: 'Barcode')),
+                          decoration:
+                              const InputDecoration(labelText: 'Barcode')),
                     ),
                   ],
                 ),
@@ -453,7 +521,8 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                 TextFormField(
                   controller: _desc,
                   maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Description shown in app'),
+                  decoration: const InputDecoration(
+                      labelText: 'Description shown in app'),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -473,8 +542,12 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving || _uploading ? null : _save, child: const Text('Save')),
+        TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel')),
+        FilledButton(
+            onPressed: _saving || _uploading ? null : _save,
+            child: const Text('Save')),
       ],
     );
   }

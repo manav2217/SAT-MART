@@ -56,11 +56,13 @@ class _AuthGateState extends State<AuthGate> {
           future: _profileFor(user.id),
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
-              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+              return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()));
             }
             if (snap.hasError) {
               return _NoAccess(
-                message: 'Could not load your profile: ${friendlyError(snap.error!)}',
+                message:
+                    'Could not load your profile: ${friendlyError(snap.error!)}',
                 onRetry: () => setState(() => _profile = null),
               );
             }
@@ -80,7 +82,8 @@ class _NoAccess extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
   const _NoAccess({
-    this.message = 'This account does not have dashboard access. Ask the owner to set your role to staff.',
+    this.message =
+        'This account does not have dashboard access. Ask the owner to set your role to staff.',
     required this.onRetry,
   });
 
@@ -102,8 +105,11 @@ class _NoAccess extends StatelessWidget {
               Wrap(
                 spacing: 12,
                 children: [
-                  FilledButton(onPressed: onRetry, child: const Text('Try again')),
-                  OutlinedButton(onPressed: () => supa.auth.signOut(), child: const Text('Sign out')),
+                  FilledButton(
+                      onPressed: onRetry, child: const Text('Try again')),
+                  OutlinedButton(
+                      onPressed: () => supa.auth.signOut(),
+                      child: const Text('Sign out')),
                 ],
               ),
             ],

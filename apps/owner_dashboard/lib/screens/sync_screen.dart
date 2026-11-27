@@ -12,8 +12,11 @@ class SyncScreen extends StatefulWidget {
 class _SyncScreenState extends State<SyncScreen> {
   late Future<List<Map<String, dynamic>>> _future = _load();
 
-  Future<List<Map<String, dynamic>>> _load() =>
-      supa.from('sync_runs').select().order('started_at', ascending: false).limit(100);
+  Future<List<Map<String, dynamic>>> _load() => supa
+      .from('sync_runs')
+      .select()
+      .order('started_at', ascending: false)
+      .limit(100);
 
   @override
   Widget build(BuildContext context) {
@@ -26,8 +29,12 @@ class _SyncScreenState extends State<SyncScreen> {
       child: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text(friendlyError(snap.error!)));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (snap.hasError) {
+            return Center(child: Text(friendlyError(snap.error!)));
+          }
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final runs = snap.data!;
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -50,7 +57,9 @@ class _SyncScreenState extends State<SyncScreen> {
               if (runs.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(24),
-                  child: Center(child: Text('No sync runs yet. Install the sync agent on the shop PC.')),
+                  child: Center(
+                      child: Text(
+                          'No sync runs yet. Install the sync agent on the shop PC.')),
                 ),
               for (final r in runs)
                 ListTile(
@@ -60,12 +69,14 @@ class _SyncScreenState extends State<SyncScreen> {
                         : r['status'] == 'error'
                             ? Icons.error_outline
                             : Icons.sync,
-                    color: r['status'] == 'error' ? scheme.error : scheme.primary,
+                    color:
+                        r['status'] == 'error' ? scheme.error : scheme.primary,
                   ),
                   title: Text(formatDateTime(toDate(r['started_at'])!)),
                   subtitle: Text([
                     '${r['items_upserted']} items updated',
-                    if ((r['items_discontinued'] ?? 0) != 0) '${r['items_discontinued']} removed',
+                    if ((r['items_discontinued'] ?? 0) != 0)
+                      '${r['items_discontinued']} removed',
                     if (r['message'] != null) '${r['message']}',
                   ].join(' · ')),
                 ),

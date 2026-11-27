@@ -1,0 +1,139 @@
+import 'dart:js_interop';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:sat_core/sat_core.dart';
+import 'package:web/web.dart' as web;
+
+/// "New order" browser notifications for the owner dashboard (Firebase web push).
+/// Configured through FIREBASE_* values in config/env.json; without them the
+/// dashboard works as before and the alerts button stays hidden.
+class DashboardPush extends ChangeNotifier {
+  static const _apiKey = String.fromEnvironment('FIREBASE_API_KEY');
+  static const _appId = String.fromEnvironment('FIREBASE_APP_ID');
+  static const _senderId =
+      String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID');
+  static const _projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+  static const _authDomain = String.fromEnvironment('FIREBASE_AUTH_DOMAIN');
+  static const _vapidKey = String.fromEnvironment('FIREBASE_VAPID_KEY');
+
+  static bool get configured =>
+      _apiKey.isNotEmpty &&
+      _appId.isNotEmpty &&
+      _senderId.isNotEmpty &&
+      _projectId.isNotEmpty &&
+      _vapidKey.isNotEmpty;
+
+  /// Browser supports push and Firebase is configured.
+  bool available = false;
+
+  /// This browser is registered for new-order alerts.
+  bool enabled = false;
+
+  /// The user blocked notifications for this site in the browser.
+  bool blocked = false;
+
+  bool busy = false;
+  String? error;
+  String? _token;
+
+  /// Called when a foreground notification is clicked (opens that order).
+  void Function(String orderId)? onOpenOrder;
+
+  Future<void> init() async {
+    if (!configured) return;
+    try {
+      await Firebase.initializeApp(
+        options: FirebaseOptions(
+          apiKey: _apiKey,
+          appId: _appId,
+          messagingSenderId: _senderId,
+          projectId: _projectId,
+          authDomain: _authDomain.isEmpty ? null : _authDomain,
+        ),
+      );
+      available = await FirebaseMessaging.instance.isSupported();
+      if (!available) return notifyListeners();
+
+      // With the dashboard tab open and focused, Firebase gives the message to
+      // the page instead of showing a system notification, so show it here.
+      FirebaseMessaging.onMessage.listen(_showForeground);
+
+      final settings =
+          await FirebaseMessaging.instance.getNotificationSettings();
+      blocked = settings.authorizationStatus == AuthorizationStatus.denied;
+      // Already allowed earlier: refresh the token silently.
+      if (settings.authorizationStatus == AuthorizationStatus.authorized) {
+        await enable();
+      }
+      FirebaseMessaging.instance.onTokenRefresh.listen(_register);
+    } catch (e) {
+      debugPrint('Dashboard push unavailable: $e');
+      available = false;
+    }
+    notifyListeners();
+  }
+
+  /// Ask the browser for permission and register for alerts.
+  Future<void> enable() async {
+    if (!available || busy) return;
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      final s = await FirebaseMessaging.instance.requestPermission();
+      blocked = s.authorizationStatus == AuthorizationStatus.denied;
+      if (s.authorizationStatus == AuthorizationStatus.authorized) {
+        final token =
+            await FirebaseMessaging.instance.getToken(vapidKey: _vapidKey);
+        if (token != null) await _register(token);
+      }
+    } catch (e) {
+      error = friendlyError(e);
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _register(String token) async {
+    await supa.rpc('register_device_token',
+        params: {'p_token': token, 'p_app': 'dashboard', 'p_platform': 'web'});
+    _token = token;
+    enabled = true;
+    notifyListeners();
+  }
+
+  /// Turn alerts off for this browser (also used before signing out).
+  Future<void> disable() async {
+    final t = _token;
+    if (t == null) return;
+    try {
+      await supa.rpc('unregister_device_token', params: {'p_token': t});
+      await FirebaseMessaging.instance.deleteToken();
+    } catch (_) {}
+    _token = null;
+    enabled = false;
+    notifyListeners();
+  }
+
+  void _showForeground(RemoteMessage m) {
+    final n = m.notification;
+    if (n == null || web.Notification.permission != 'granted') return;
+    final orderId = m.data['order_id'] as String?;
+    final notification = web.Notification(
+      n.title ?? 'SAT MART',
+      web.NotificationOptions(
+        body: n.body ?? '',
+        icon: 'icons/Icon-192.png',
+        tag: orderId ?? '',
+      ),
+    );
+    notification.onclick = ((web.Event _) {
+      web.window.focus();
+      notification.close();
+      if (orderId != null) onOpenOrder?.call(orderId);
+    }).toJS;
+  }
+}

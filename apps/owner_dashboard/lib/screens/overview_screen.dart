@@ -25,8 +25,12 @@ class _OverviewScreenState extends State<OverviewScreen> {
     return FutureBuilder<Map<String, dynamic>>(
       future: _future,
       builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text(friendlyError(snap.error!)));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (snap.hasError) {
+          return Center(child: Text(friendlyError(snap.error!)));
+        }
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         final s = snap.data!;
         final days = (s['last_7_days'] as List? ?? []).cast<Map>();
         final top = (s['top_items'] as List? ?? []).cast<Map>();
@@ -57,17 +61,28 @@ class _OverviewScreenState extends State<OverviewScreen> {
                     icon: Icons.local_shipping_outlined,
                     onTap: widget.onOpenOrders,
                   ),
-                  StatCard(label: "Today's orders", value: '${s['today_orders']}', icon: Icons.receipt_outlined),
                   StatCard(
-                      label: "Today's sales", value: rupees(toDouble(s['today_revenue'])), icon: Icons.currency_rupee),
+                      label: "Today's orders",
+                      value: '${s['today_orders']}',
+                      icon: Icons.receipt_outlined),
+                  StatCard(
+                      label: "Today's sales",
+                      value: rupees(toDouble(s['today_revenue'])),
+                      icon: Icons.currency_rupee),
                   StatCard(
                     label: 'Low stock (≤ 5)',
                     value: '${s['low_stock']}',
                     icon: Icons.warning_amber_outlined,
                     color: Theme.of(context).colorScheme.error,
                   ),
-                  StatCard(label: 'Items in app', value: '${s['total_items']}', icon: Icons.inventory_2_outlined),
-                  StatCard(label: 'Customers', value: '${s['customers']}', icon: Icons.people_outline),
+                  StatCard(
+                      label: 'Items in app',
+                      value: '${s['total_items']}',
+                      icon: Icons.inventory_2_outlined),
+                  StatCard(
+                      label: 'Customers',
+                      value: '${s['customers']}',
+                      icon: Icons.people_outline),
                 ],
               ),
               const SizedBox(height: 24),
@@ -107,7 +122,8 @@ class _OverviewScreenState extends State<OverviewScreen> {
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
                                 title: Text('${i['name']}'),
-                                subtitle: Text('Qty ${formatQty(toDouble(i['qty']))}'),
+                                subtitle: Text(
+                                    'Qty ${formatQty(toDouble(i['qty']))}'),
                                 trailing: Text(rupees(toDouble(i['revenue']))),
                               ),
                           ],
@@ -149,7 +165,8 @@ class _SalesBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final maxRev = days.fold<double>(0, (m, d) => toDouble(d['revenue']) > m ? toDouble(d['revenue']) : m);
+    final maxRev = days.fold<double>(
+        0, (m, d) => toDouble(d['revenue']) > m ? toDouble(d['revenue']) : m);
     return SizedBox(
       height: 180,
       child: Row(
@@ -158,23 +175,29 @@ class _SalesBars extends StatelessWidget {
           for (final d in days)
             Expanded(
               child: Tooltip(
-                message: '${d['orders']} orders · ${rupees(toDouble(d['revenue']))}',
+                message:
+                    '${d['orders']} orders · ${rupees(toDouble(d['revenue']))}',
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Text(rupees(toDouble(d['revenue'])), style: const TextStyle(fontSize: 10)),
+                      Text(rupees(toDouble(d['revenue'])),
+                          style: const TextStyle(fontSize: 10)),
                       const SizedBox(height: 4),
                       Container(
-                        height: maxRev == 0 ? 2 : 2 + 120 * toDouble(d['revenue']) / maxRev,
+                        height: maxRev == 0
+                            ? 2
+                            : 2 + 120 * toDouble(d['revenue']) / maxRev,
                         decoration: BoxDecoration(
                           color: scheme.primary,
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                          borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(4)),
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(formatShortDate(toDate(d['day'])!), style: const TextStyle(fontSize: 11)),
+                      Text(formatShortDate(toDate(d['day'])!),
+                          style: const TextStyle(fontSize: 11)),
                     ],
                   ),
                 ),

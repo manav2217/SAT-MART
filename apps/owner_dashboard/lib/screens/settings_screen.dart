@@ -37,7 +37,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _phone.text = s.phone ?? '';
         _address.text = s.address ?? '';
         _fee.text = formatQty(s.deliveryFee);
-        _freeAbove.text = s.freeDeliveryAbove == null ? '' : formatQty(s.freeDeliveryAbove!);
+        _freeAbove.text =
+            s.freeDeliveryAbove == null ? '' : formatQty(s.freeDeliveryAbove!);
         _minOrder.text = formatQty(s.minOrderAmount);
         _pincodes.text = s.deliveryPincodes.join(', ');
       });
@@ -61,7 +62,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       deliveryFee: double.tryParse(_fee.text) ?? 0,
       freeDeliveryAbove: double.tryParse(_freeAbove.text),
       minOrderAmount: double.tryParse(_minOrder.text) ?? 0,
-      deliveryPincodes: _pincodes.text.split(RegExp(r'[,\s]+')).where((p) => p.isNotEmpty).toList(),
+      deliveryPincodes: _pincodes.text
+          .split(RegExp(r'[,\s]+'))
+          .where((p) => p.isNotEmpty)
+          .toList(),
     );
     try {
       await supa.from('store_settings').update(updated.toJson()).eq('id', 1);
@@ -76,7 +80,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  StoreSettings _copy({bool? isOpen, bool? delivery, bool? pickup, bool? cod, bool? online}) {
+  StoreSettings _copy(
+      {bool? isOpen, bool? delivery, bool? pickup, bool? cod, bool? online}) {
     final s = _s!;
     return StoreSettings(
       storeName: s.storeName,
@@ -111,18 +116,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: SwitchListTile(
                 value: s.isOpen,
                 onChanged: (v) => setState(() => _s = _copy(isOpen: v)),
-                title: Text(s.isOpen ? 'Store is open for orders' : 'Store is closed', style: t.titleMedium),
-                subtitle: const Text('Turn off to pause new orders in the app. Click Save to apply.'),
+                title: Text(
+                    s.isOpen ? 'Store is open for orders' : 'Store is closed',
+                    style: t.titleMedium),
+                subtitle: const Text(
+                    'Turn off to pause new orders in the app. Click Save to apply.'),
               ),
             ),
             const SizedBox(height: 20),
             Text('Store details', style: t.titleMedium),
             gap,
-            TextField(controller: _name, decoration: const InputDecoration(labelText: 'Store name')),
+            TextField(
+                controller: _name,
+                decoration: const InputDecoration(labelText: 'Store name')),
             gap,
-            TextField(controller: _phone, decoration: const InputDecoration(labelText: 'Phone shown to customers')),
+            TextField(
+                controller: _phone,
+                decoration: const InputDecoration(
+                    labelText: 'Phone shown to customers')),
             gap,
-            TextField(controller: _address, maxLines: 2, decoration: const InputDecoration(labelText: 'Store address')),
+            TextField(
+                controller: _address,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Store address')),
             const SizedBox(height: 24),
             Text('Delivery & pickup', style: t.titleMedium),
             SwitchListTile(
@@ -140,18 +156,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Row(
               children: [
                 Expanded(
-                    child: TextField(controller: _fee, decoration: const InputDecoration(labelText: 'Delivery fee ₹'))),
+                    child: TextField(
+                        controller: _fee,
+                        decoration: const InputDecoration(
+                            labelText: 'Delivery fee ₹'))),
                 const SizedBox(width: 12),
                 Expanded(
                   child: TextField(
                     controller: _freeAbove,
-                    decoration: const InputDecoration(labelText: 'Free delivery above ₹', hintText: 'blank = never'),
+                    decoration: const InputDecoration(
+                        labelText: 'Free delivery above ₹',
+                        hintText: 'blank = never'),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                     child: TextField(
-                        controller: _minOrder, decoration: const InputDecoration(labelText: 'Minimum order ₹'))),
+                        controller: _minOrder,
+                        decoration: const InputDecoration(
+                            labelText: 'Minimum order ₹'))),
               ],
             ),
             gap,
@@ -168,7 +191,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               value: s.onlinePaymentEnabled,
               onChanged: (v) => setState(() => _s = _copy(online: v)),
-              title: const Text('Online payment (Razorpay: UPI, cards, netbanking)'),
+              title: const Text(
+                  'Online payment (Razorpay: UPI, cards, netbanking)'),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

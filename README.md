@@ -130,6 +130,37 @@ After `flutter create`, make these one-time platform changes:
   - In `ios/Podfile`, set `platform :ios, '13.0'`.
   - Run `cd ios && pod install`.
 
+## Push notifications (Firebase Cloud Messaging)
+
+Who gets what:
+- **Owner/staff dashboard** (browser): "New order #… · ₹…" when an order is placed (online orders once paid), and "Order #… cancelled" when a customer cancels.
+- **Customer app**: Confirmed, Packed, Out for delivery, Ready for pickup, Delivered/Picked up, Cancelled.
+
+How it works: the `orders_notify` database trigger calls the `notify` edge function through `pg_net`. The function reads the order and sends the message through FCM. Dead device tokens are removed automatically. Notifications never block an order: until everything below is set up, nothing is sent.
+
+**1. Firebase project** (console.firebase.google.com)
+- Add an **Android app** with package `com.satmart.customer_app`, and download `google-services.json` to `apps/customer_app/android/app/` (git-ignored).
+- Add a **Web app** and copy its config values into `config/env.json` (`FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID`, `FIREBASE_AUTH_DOMAIN`).
+- Go to **Cloud Messaging → Web Push certificates → Generate key pair**, and put the key in `config/env.json` as `FIREBASE_VAPID_KEY`.
+- Go to **Service accounts → Generate new private key**. This downloads a JSON file that is **secret**.
+
+**2. Supabase** (from the repo root)
+```bash
+supabase db push --remote                                    # device_tokens + orders_notify trigger
+supabase secrets set FCM_SERVICE_ACCOUNT="$(cat ~/Downloads/<service-account>.json)" NOTIFY_WEBHOOK_SECRET=<long-random-string> --yes
+supabase functions deploy notify --use-api --no-verify-jwt
+```
+Then run this in the SQL Editor (same random string as above):
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/notify', 'notify_function_url');
+select vault.create_secret('<long-random-string>', 'notify_webhook_secret');
+```
+Delete the service-account JSON from Downloads afterwards.
+
+**3. Apps**
+- Dashboard: run `python3 apps/owner_dashboard/tool/gen_firebase_web_config.py`, rebuild, then click **Turn on order alerts** in the top bar and allow notifications. On iPhone, web push works only after **Add to Home Screen**.
+- Customer app: rebuild and install. It asks for notification permission after login.
+
 ## 7. Sync agent (shop PC with Turnover Center)
 
 On the Windows PC, install Python 3.11+, copy the `sync_agent` folder, and run:

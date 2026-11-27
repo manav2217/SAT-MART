@@ -4,11 +4,13 @@ import 'package:sat_core/sat_core.dart';
 
 import 'cart.dart';
 import 'screens/home_shell.dart';
+import 'services/push_service.dart';
 import 'store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppConfig.initSupabase();
+  await PushService.init(); // no-op until Firebase is configured
   runApp(const CustomerApp());
 }
 
@@ -25,6 +27,7 @@ class CustomerApp extends StatelessWidget {
       child: MaterialApp(
         title: AppConfig.storeName,
         debugShowCheckedModeBanner: false,
+        navigatorKey: PushService.navigatorKey,
         theme: satTheme(),
         home: const HomeShell(),
       ),

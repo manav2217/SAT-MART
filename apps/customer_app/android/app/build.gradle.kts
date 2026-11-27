@@ -6,10 +6,14 @@ plugins {
 
 android {
     namespace = "com.satmart.customer_app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 / androidx.core 1.19 need API 37 to compile against.
+    // (targetSdk and minSdk are unchanged.)
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Required by flutter_local_notifications.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -48,4 +52,15 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+
+// Push notifications need Firebase's google-services.json (download it from the
+// Firebase console into android/app/). Without it the app still builds and runs,
+// just without notifications.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }

@@ -1,10 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Needed in release builds for Supabase and Razorpay (debug builds add it automatically). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13+: ask before showing order notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="SAT MART"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Pushes that arrive while the app is closed use the "Order updates" channel. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="orders" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

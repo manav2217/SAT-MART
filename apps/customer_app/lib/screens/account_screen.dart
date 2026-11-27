@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sat_core/sat_core.dart';
 
+import '../services/push_service.dart';
 import '../store.dart';
 import '../services/order_service.dart';
 import 'address_form_screen.dart';
@@ -51,7 +52,11 @@ class AccountScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.logout),
                   title: const Text('Sign out'),
-                  onTap: () => supa.auth.signOut(),
+                  onTap: () async {
+                    // Stop this phone getting the old account's order updates.
+                    await PushService.unregister();
+                    await supa.auth.signOut();
+                  },
                 ),
             ],
           );

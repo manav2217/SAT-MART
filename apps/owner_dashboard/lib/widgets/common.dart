@@ -7,7 +7,13 @@ class StatCard extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
   final Color? color;
-  const StatCard({super.key, required this.label, required this.value, required this.icon, this.onTap, this.color});
+  const StatCard(
+      {super.key,
+      required this.label,
+      required this.value,
+      required this.icon,
+      this.onTap,
+      this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -23,13 +29,17 @@ class StatCard extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                CircleAvatar(backgroundColor: c.withValues(alpha: 0.12), child: Icon(icon, color: c)),
+                CircleAvatar(
+                    backgroundColor: c.withValues(alpha: 0.12),
+                    child: Icon(icon, color: c)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(value, style: t.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                      Text(value,
+                          style: t.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold)),
                       Text(label, style: t.bodySmall),
                     ],
                   ),
@@ -59,8 +69,11 @@ class StatusChip extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(border: Border.all(color: color), borderRadius: BorderRadius.circular(12)),
-      child: Text(status == OrderStatus.placed ? 'New' : status.label, style: TextStyle(color: color, fontSize: 12)),
+      decoration: BoxDecoration(
+          border: Border.all(color: color),
+          borderRadius: BorderRadius.circular(12)),
+      child: Text(status == OrderStatus.placed ? 'New' : status.label,
+          style: TextStyle(color: color, fontSize: 12)),
     );
   }
 }

@@ -47,8 +47,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return StreamBuilder<List<Order>>(
       stream: _stream,
       builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text(friendlyError(snap.error!)));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (snap.hasError) {
+          return Center(child: Text(friendlyError(snap.error!)));
+        }
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         final all = snap.data!;
         final list = all.where(_filter.matches).toList();
         final selected = all.where((o) => o.id == _selectedId).firstOrNull;
@@ -64,7 +68,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text('${f.label} (${all.where(f.matches).length})'),
+                        label:
+                            Text('${f.label} (${all.where(f.matches).length})'),
                         selected: _filter == f,
                         onSelected: (_) => setState(() => _filter = f),
                       ),
@@ -83,9 +88,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         final o = list[i];
                         return ListTile(
                           selected: o.id == _selectedId,
-                          leading: Icon(o.isDelivery ? Icons.delivery_dining : Icons.store),
-                          title: Text('${o.displayNo} · ${o.customerName ?? 'Customer'} · ${rupees(o.total)}'),
-                          subtitle: Text('${formatDateTime(o.createdAt)} · ${o.paymentLabel}${o.isPaid ? ' ✓' : ''}'),
+                          leading: Icon(o.isDelivery
+                              ? Icons.delivery_dining
+                              : Icons.store),
+                          title: Text(
+                              '${o.displayNo} · ${o.customerName ?? 'Customer'} · ${rupees(o.total)}'),
+                          subtitle: Text(
+                              '${formatDateTime(o.createdAt)} · ${o.paymentLabel}${o.isPaid ? ' ✓' : ''}'),
                           trailing: StatusChip(o.status),
                           onTap: () {
                             if (wide) {
@@ -95,7 +104,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 context,
                                 MaterialPageRoute(
                                   builder: (_) => Scaffold(
-                                    appBar: AppBar(title: Text('Order ${o.displayNo}')),
+                                    appBar: AppBar(
+                                        title: Text('Order ${o.displayNo}')),
                                     body: OrderDetail(orderId: o.id),
                                   ),
                                 ),
@@ -119,7 +129,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   ? const Center(child: Text('Select an order'))
                   // Key on status so the detail reloads when the order changes.
                   : OrderDetail(
-                      key: ValueKey('${selected.id}-${selected.status.value}-${selected.paymentStatus}'),
+                      key: ValueKey(
+                          '${selected.id}-${selected.status.value}-${selected.paymentStatus}'),
                       orderId: selected.id,
                     ),
             ),
@@ -143,7 +154,11 @@ class _OrderDetailState extends State<OrderDetail> {
   bool _busy = false;
 
   Future<Order> _load() async {
-    final row = await supa.from('orders').select('*, order_items(*)').eq('id', widget.orderId).single();
+    final row = await supa
+        .from('orders')
+        .select('*, order_items(*)')
+        .eq('id', widget.orderId)
+        .single();
     return Order.fromJson(row);
   }
 
@@ -162,7 +177,8 @@ class _OrderDetailState extends State<OrderDetail> {
     }
   }
 
-  Future<void> _setStatus(OrderStatus s) => _update({'status': s.value}, 'Order marked "${s.label}"');
+  Future<void> _setStatus(OrderStatus s) =>
+      _update({'status': s.value}, 'Order marked "${s.label}"');
 
   Future<void> _cancel(Order o) async {
     final ok = await showDialog<bool>(
@@ -173,8 +189,12 @@ class _OrderDetailState extends State<OrderDetail> {
             ? 'This order was paid online. Refund ${rupees(o.total)} from the Razorpay dashboard after cancelling.'
             : 'The customer will see the order as cancelled.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Cancel order')),
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Keep')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Cancel order')),
         ],
       ),
     );
@@ -185,23 +205,35 @@ class _OrderDetailState extends State<OrderDetail> {
   List<Widget> _actions(Order o) {
     if (_busy) return [const CircularProgressIndicator()];
     final next = <(String, OrderStatus)>[
-      if (o.status == OrderStatus.placed) ('Confirm order', OrderStatus.confirmed),
-      if (o.status == OrderStatus.confirmed) ('Mark packed', OrderStatus.packed),
-      if (o.status == OrderStatus.packed && o.isDelivery) ('Out for delivery', OrderStatus.outForDelivery),
-      if (o.status == OrderStatus.packed && !o.isDelivery) ('Ready for pickup', OrderStatus.readyForPickup),
-      if (o.status == OrderStatus.outForDelivery) ('Delivered', OrderStatus.completed),
-      if (o.status == OrderStatus.readyForPickup) ('Picked up', OrderStatus.completed),
+      if (o.status == OrderStatus.placed)
+        ('Confirm order', OrderStatus.confirmed),
+      if (o.status == OrderStatus.confirmed)
+        ('Mark packed', OrderStatus.packed),
+      if (o.status == OrderStatus.packed && o.isDelivery)
+        ('Out for delivery', OrderStatus.outForDelivery),
+      if (o.status == OrderStatus.packed && !o.isDelivery)
+        ('Ready for pickup', OrderStatus.readyForPickup),
+      if (o.status == OrderStatus.outForDelivery)
+        ('Delivered', OrderStatus.completed),
+      if (o.status == OrderStatus.readyForPickup)
+        ('Picked up', OrderStatus.completed),
     ];
     return [
-      for (final (label, s) in next) FilledButton(onPressed: () => _setStatus(s), child: Text(label)),
-      if (o.paymentMethod == 'cod' && !o.isPaid && o.status != OrderStatus.cancelled)
+      for (final (label, s) in next)
+        FilledButton(onPressed: () => _setStatus(s), child: Text(label)),
+      if (o.paymentMethod == 'cod' &&
+          !o.isPaid &&
+          o.status != OrderStatus.cancelled)
         OutlinedButton.icon(
-          onPressed: () => _update({'payment_status': 'paid'}, 'Payment marked as received'),
+          onPressed: () =>
+              _update({'payment_status': 'paid'}, 'Payment marked as received'),
           icon: const Icon(Icons.payments_outlined),
           label: const Text('Payment received'),
         ),
-      if (o.status != OrderStatus.completed && o.status != OrderStatus.cancelled)
-        TextButton(onPressed: () => _cancel(o), child: const Text('Cancel order')),
+      if (o.status != OrderStatus.completed &&
+          o.status != OrderStatus.cancelled)
+        TextButton(
+            onPressed: () => _cancel(o), child: const Text('Cancel order')),
     ];
   }
 
@@ -211,8 +243,12 @@ class _OrderDetailState extends State<OrderDetail> {
     return FutureBuilder<Order>(
       future: _future,
       builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text(friendlyError(snap.error!)));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (snap.hasError) {
+          return Center(child: Text(friendlyError(snap.error!)));
+        }
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         final o = snap.data!;
         return ListView(
           padding: const EdgeInsets.all(20),
@@ -226,7 +262,11 @@ class _OrderDetailState extends State<OrderDetail> {
             ),
             Text(formatDateTime(o.createdAt)),
             const SizedBox(height: 16),
-            Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: _actions(o)),
+            Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: _actions(o)),
             const SizedBox(height: 20),
             Card(
               child: Padding(
@@ -234,16 +274,20 @@ class _OrderDetailState extends State<OrderDetail> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(o.isDelivery ? 'Home delivery' : 'Store pickup', style: t.titleMedium),
+                    Text(o.isDelivery ? 'Home delivery' : 'Store pickup',
+                        style: t.titleMedium),
                     const SizedBox(height: 6),
-                    SelectableText('${o.customerName ?? ''}  ${o.customerPhone ?? ''}'),
+                    SelectableText(
+                        '${o.customerName ?? ''}  ${o.customerPhone ?? ''}'),
                     if (o.address != null) SelectableText(o.address!.oneLine),
                     if (o.notes != null) ...[
                       const SizedBox(height: 8),
-                      Text('Note: ${o.notes}', style: const TextStyle(fontStyle: FontStyle.italic)),
+                      Text('Note: ${o.notes}',
+                          style: const TextStyle(fontStyle: FontStyle.italic)),
                     ],
                     const SizedBox(height: 8),
-                    Text('Payment: ${o.paymentMethod == 'online' ? 'Online (Razorpay)' : 'Cash/UPI on delivery'} · '
+                    Text(
+                        'Payment: ${o.paymentMethod == 'online' ? 'Online (Razorpay)' : 'Cash/UPI on delivery'} · '
                         '${o.paymentStatus.toUpperCase()}'),
                   ],
                 ),
@@ -257,16 +301,27 @@ class _OrderDetailState extends State<OrderDetail> {
                     ListTile(
                       dense: true,
                       title: Text(l.name),
-                      subtitle: Text([if (l.unit != null) l.unit!, '${formatQty(l.qty)} × ${rupees(l.price)}'].join(' · ')),
+                      subtitle: Text([
+                        if (l.unit != null) l.unit!,
+                        '${formatQty(l.qty)} × ${rupees(l.price)}'
+                      ].join(' · ')),
                       trailing: Text(rupees(l.lineTotal)),
                     ),
                   const Divider(height: 1),
-                  ListTile(dense: true, title: const Text('Item total'), trailing: Text(rupees(o.subtotal))),
-                  if (o.isDelivery)
-                    ListTile(dense: true, title: const Text('Delivery fee'), trailing: Text(rupees(o.deliveryFee))),
                   ListTile(
-                    title: const Text('Total', style: TextStyle(fontWeight: FontWeight.bold)),
-                    trailing: Text(rupees(o.total), style: const TextStyle(fontWeight: FontWeight.bold)),
+                      dense: true,
+                      title: const Text('Item total'),
+                      trailing: Text(rupees(o.subtotal))),
+                  if (o.isDelivery)
+                    ListTile(
+                        dense: true,
+                        title: const Text('Delivery fee'),
+                        trailing: Text(rupees(o.deliveryFee))),
+                  ListTile(
+                    title: const Text('Total',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    trailing: Text(rupees(o.total),
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
