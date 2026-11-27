@@ -15,10 +15,11 @@ enum OrderStatus {
   final String value;
   final String label;
 
-  static OrderStatus parse(String? v) =>
-      OrderStatus.values.firstWhere((s) => s.value == v, orElse: () => OrderStatus.placed);
+  static OrderStatus parse(String? v) => OrderStatus.values
+      .firstWhere((s) => s.value == v, orElse: () => OrderStatus.placed);
 
-  bool get isOpen => this != completed && this != cancelled && this != pendingPayment;
+  bool get isOpen =>
+      this != completed && this != cancelled && this != pendingPayment;
 }
 
 class OrderLine {
@@ -97,8 +98,9 @@ class Order {
   bool get isDelivery => fulfillment == 'delivery';
   bool get isPaid => paymentStatus == 'paid';
   String get displayNo => '#$orderNo';
-  String get paymentLabel =>
-      paymentMethod == 'cod' ? (isDelivery ? 'Cash/UPI on delivery' : 'Pay at store') : 'Online payment';
+  String get paymentLabel => paymentMethod == 'cod'
+      ? (isDelivery ? 'Cash/UPI on delivery' : 'Pay at store')
+      : 'Online payment';
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
         id: j['id'] as String,

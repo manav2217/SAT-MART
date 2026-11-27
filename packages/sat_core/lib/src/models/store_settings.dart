@@ -46,9 +46,13 @@ class StoreSettings {
         codEnabled: j['cod_enabled'] as bool? ?? true,
         onlinePaymentEnabled: j['online_payment_enabled'] as bool? ?? true,
         deliveryFee: toDouble(j['delivery_fee']),
-        freeDeliveryAbove: j['free_delivery_above'] == null ? null : toDouble(j['free_delivery_above']),
+        freeDeliveryAbove: j['free_delivery_above'] == null
+            ? null
+            : toDouble(j['free_delivery_above']),
         minOrderAmount: toDouble(j['min_order_amount']),
-        deliveryPincodes: (j['delivery_pincodes'] as List? ?? []).map((e) => e.toString()).toList(),
+        deliveryPincodes: (j['delivery_pincodes'] as List? ?? [])
+            .map((e) => e.toString())
+            .toList(),
       );
 
   Map<String, dynamic> toJson() => {

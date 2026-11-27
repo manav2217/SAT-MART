@@ -155,6 +155,28 @@ What the sync does:
 - Items that disappear from Turnover Center are hidden from the app (`discontinued`), never deleted.
 - Photos, descriptions, offers, visibility, and category changes made in the dashboard are never overwritten.
 
+### Turnover Center (TOC) setup: SQL Server
+
+TOC (by Figgro) keeps its data in **Microsoft SQL Server**. The sync agent reads it directly and read-only, using `sync_agent/toc/toc_items.sql`:
+
+| App field | TOC source |
+|---|---|
+| item ID (`external_id`) | `ItemMaster.SrNo` |
+| name, pack size, barcode, GST % | `ItemMaster.ItemName`, `Pack`, `BarCode`, `GSTPer` |
+| price, MRP | the newest batch in `Stock` that still has stock (`SRate`, `MRP`) |
+| stock | sum of `Stock.CurrStock` for the item |
+| brand | `Company.CompanyName` (via `ItemMaster.CompanySrNo`) |
+| group / category | Set by `category_from` in `config.json`: `"generic"` uses `Generic.CompanyName` (via `DrugGroup`, TOC's "Group"); `"category"` uses `GlobalVals.Data` (via `Category`, `DataCode` 115, TOC's "Category"). Pick one with `toc_check.sql`. |
+
+Steps on the shop PC:
+1. `sqlcmd -S .\<INSTANCE> -E -Q "select name from sys.databases"` finds the TOC database (`ERPDB_…`).
+2. `sqlcmd -S .\<INSTANCE> -d <DB> -E -W -s "|" -i toc\toc_check.sql -o toc_check_result.txt` shows profiles, group names and sample items (read-only).
+3. Someone with SQL admin rights runs `toc/create_readonly_login.sql`. It creates `satmart_sync`, which can only SELECT 6 item tables.
+4. `copy config.toc.example.json config.json`, then fill in the server, database, read-only password, `profile_id` and the Supabase secret key.
+5. `pip install requests pyodbc`, install **Microsoft ODBC Driver 17 for SQL Server**, then `python sync.py --dry-run`, then `python sync.py --once`.
+
+Set `"ecommerce_only": true` to publish only items ticked **E-commerce** in TOC. Items without a selling price are never published.
+
 > ⚠️ The `service_role` key has full database access. Keep it only in `sync_agent/config.json` on the shop PC. Never put it in the apps or in git.
 
 ## Tests

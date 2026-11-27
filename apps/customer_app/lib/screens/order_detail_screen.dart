@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:sat_core/sat_core.dart';
 
+import '../store.dart';
+import '../widgets/status_views.dart';
 import '../services/order_service.dart';
 import 'orders_screen.dart';
 
@@ -18,7 +21,8 @@ class OrderDetailScreen extends StatefulWidget {
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Order? _order;
-  String? _error;
+  Object? _error;
+  int? _seenVersion;
   StreamSubscription<List<Map<String, dynamic>>>? _live;
 
   @override
@@ -60,7 +64,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) {
+        setState(() => _error = e);
+        reportIfOffline(context, e);
+      }
     }
   }
 
@@ -109,15 +116,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    // Back online after a failed load: fetch again without waiting for a tap.
+    final version = context.watch<StoreState>().catalogVersion;
+    if (_seenVersion != null && version != _seenVersion && _error != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fetch());
+    }
+    _seenVersion = version;
     return Scaffold(
       appBar: AppBar(title: const Text('Order details')),
       body: Builder(
         builder: (context) {
           final o = _order;
           if (o == null && _error != null) {
-            return Center(
-                child: TextButton(
-                    onPressed: _fetch, child: Text('$_error\nTap to retry')));
+            return ErrorRetry(error: _error!, onRetry: _fetch);
           }
           if (o == null) {
             return const Center(child: CircularProgressIndicator());

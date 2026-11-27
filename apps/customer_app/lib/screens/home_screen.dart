@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sat_core/sat_core.dart';
 
+import '../widgets/status_views.dart';
 import '../store.dart';
 import '../widgets/cart_bar.dart';
 import '../widgets/item_card.dart';
@@ -79,7 +80,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: const Text(
                     'The store is closed right now. You can browse, but ordering is paused.'),
               ),
-            if (store.error != null)
+            const OfflineBanner(),
+            if (store.error != null && !store.offline)
               Padding(
                   padding: const EdgeInsets.all(16), child: Text(store.error!)),
             Padding(
@@ -119,9 +121,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Center(child: CircularProgressIndicator()));
                 }
                 if (snap.hasError) {
-                  return Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(friendlyError(snap.error!)));
+                  WidgetsBinding.instance.addPostFrameCallback(
+                      (_) => reportIfOffline(context, snap.error!));
+                  return ErrorRetry(
+                    error: snap.error!,
+                    compact: true,
+                    onRetry: () => setState(() => _featured =
+                        CatalogApi.items(featuredOnly: true, limit: 20)),
+                  );
                 }
                 final items = snap.data!;
                 if (items.isEmpty) {

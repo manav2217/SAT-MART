@@ -7,7 +7,12 @@ class Profile {
   /// 'customer' | 'staff' | 'owner'
   final String role;
 
-  const Profile({required this.id, this.fullName, this.phone, this.email, this.role = 'customer'});
+  const Profile(
+      {required this.id,
+      this.fullName,
+      this.phone,
+      this.email,
+      this.role = 'customer'});
 
   bool get isStaff => role == 'owner' || role == 'staff';
 

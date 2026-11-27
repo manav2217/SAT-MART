@@ -21,3 +21,6 @@ __pycache__/
 .venv/
 
 .DS_Store
+
+# Turnover Center reference files (may contain shop network details)
+toc_reference/

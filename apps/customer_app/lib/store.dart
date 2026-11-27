@@ -16,9 +16,15 @@ class StoreState extends ChangeNotifier {
   String? error;
   int catalogVersion = 0;
 
+  /// True while the server can't be reached. The app keeps retrying in the
+  /// background and reloads everything by itself once the connection is back.
+  bool offline = false;
+
   RealtimeChannel? _channel;
   AppLifecycleListener? _lifecycle;
   Timer? _debounce;
+  Timer? _retry;
+  int _retrySeconds = 2;
 
   StoreState() {
     // Live updates from the dashboard (and the Turnover Center sync).
@@ -47,6 +53,7 @@ class StoreState extends ChangeNotifier {
   }
 
   Future<void> load({bool silent = false}) async {
+    _retry?.cancel();
     if (!silent) {
       loading = true;
       error = null;
@@ -58,16 +65,42 @@ class StoreState extends ChangeNotifier {
       settings = results[0] as StoreSettings;
       categories = results[1] as List<ProductCategory>;
       error = null;
+      _retrySeconds = 2;
+      if (offline) {
+        // Back online: tell item screens to reload too.
+        offline = false;
+        catalogVersion++;
+      }
     } catch (e) {
-      if (!silent) error = friendlyError(e);
+      if (isNetworkError(e)) {
+        offline = true;
+        error = offlineMessage;
+        _scheduleRetry();
+      } else if (!silent) {
+        error = friendlyError(e);
+      }
     }
     loading = false;
     notifyListeners();
   }
 
+  /// Retry after 2, 4, 8, 16, then every 30 seconds until the server answers.
+  void _scheduleRetry() {
+    _retry?.cancel();
+    _retry = Timer(Duration(seconds: _retrySeconds), () => load(silent: true));
+    _retrySeconds = (_retrySeconds * 2).clamp(2, 30);
+  }
+
+  /// "Try again" button: retry right away.
+  Future<void> retryNow() {
+    _retrySeconds = 2;
+    return load(silent: true);
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
+    _retry?.cancel();
     _lifecycle?.dispose();
     if (_channel != null) supa.removeChannel(_channel!);
     super.dispose();

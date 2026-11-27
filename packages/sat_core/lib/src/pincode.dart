@@ -11,7 +11,11 @@ class PincodeInfo {
   /// Post office / locality names, e.g. "Manekbag", "Jodhpur Char Rasta".
   final List<String> areas;
 
-  const PincodeInfo({required this.pincode, required this.city, required this.state, required this.areas});
+  const PincodeInfo(
+      {required this.pincode,
+      required this.city,
+      required this.state,
+      required this.areas});
 }
 
 /// Looks up pincodes with India Post's free public API (no key needed).
@@ -45,7 +49,9 @@ class PincodeLookup {
     if (data is! List || data.isEmpty) return null;
     final first = data.first as Map<String, dynamic>;
     final offices = first['PostOffice'];
-    if (first['Status'] != 'Success' || offices is! List || offices.isEmpty) return null;
+    if (first['Status'] != 'Success' || offices is! List || offices.isEmpty) {
+      return null;
+    }
     final list = offices.cast<Map<String, dynamic>>();
     final city = (list.first['District'] as String?)?.trim() ?? '';
     final state = (list.first['State'] as String?)?.trim() ?? '';

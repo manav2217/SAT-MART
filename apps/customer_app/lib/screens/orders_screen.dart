@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:sat_core/sat_core.dart';
 
+import '../store.dart';
+import '../widgets/status_views.dart';
 import '../services/order_service.dart';
 import 'login_screen.dart';
 import 'order_detail_screen.dart';
@@ -40,14 +43,29 @@ class _OrderList extends StatefulWidget {
 class _OrderListState extends State<_OrderList> {
   // Live stream: status changes from the store show up without refreshing.
   var _stream = OrderService.myOrders();
+  int? _seenVersion;
+  bool _hadError = false;
 
   @override
   Widget build(BuildContext context) {
+    // Back online after an error: reconnect the live feed by itself.
+    final version = context.watch<StoreState>().catalogVersion;
+    if (_seenVersion != null && version != _seenVersion && _hadError) {
+      _hadError = false;
+      _stream = OrderService.myOrders();
+    }
+    _seenVersion = version;
     return StreamBuilder<List<Order>>(
       stream: _stream,
       builder: (context, snap) {
         if (snap.hasError) {
-          return Center(child: Text(friendlyError(snap.error!)));
+          _hadError = true;
+          WidgetsBinding.instance.addPostFrameCallback(
+              (_) => reportIfOffline(context, snap.error!));
+          return ErrorRetry(
+            error: snap.error!,
+            onRetry: () => setState(() => _stream = OrderService.myOrders()),
+          );
         }
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());

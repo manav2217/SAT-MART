@@ -29,7 +29,10 @@ class Address {
         line1,
         if (line2?.isNotEmpty ?? false) line2,
         if (landmark?.isNotEmpty ?? false) 'Near $landmark',
-        '${[city, if (state?.isNotEmpty ?? false) state].join(', ')} - $pincode',
+        '${[
+          city,
+          if (state?.isNotEmpty ?? false) state
+        ].join(', ')} - $pincode',
       ].join(', ');
 
   factory Address.fromJson(Map<String, dynamic> j) => Address(

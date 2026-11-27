@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sat_core/sat_core.dart';
 
+import '../widgets/status_views.dart';
 import '../store.dart';
 
 import '../widgets/cart_bar.dart';
@@ -32,7 +33,7 @@ class _ItemListScreenState extends State<ItemListScreen> {
   bool _loading = false;
   bool _hasMore = true;
   int _generation = 0;
-  String? _error;
+  Object? _error;
   Timer? _debounce;
   int? _seenVersion;
 
@@ -85,7 +86,8 @@ class _ItemListScreenState extends State<ItemListScreen> {
       });
     } catch (e) {
       if (mounted && gen == _generation) {
-        setState(() => _error = friendlyError(e));
+        setState(() => _error = e);
+        reportIfOffline(context, e);
       }
     } finally {
       if (mounted && gen == _generation) setState(() => _loading = false);
@@ -110,7 +112,7 @@ class _ItemListScreenState extends State<ItemListScreen> {
     }
     Widget body;
     if (_error != null && _items.isEmpty) {
-      body = Center(child: Text(_error!));
+      body = ErrorRetry(error: _error!, onRetry: () => _load(reset: true));
     } else if (_items.isEmpty && _loading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_items.isEmpty) {
@@ -137,7 +139,7 @@ class _ItemListScreenState extends State<ItemListScreen> {
             : Text(widget.title),
       ),
       bottomNavigationBar: const CartBar(),
-      body: body,
+      body: Column(children: [const OfflineBanner(), Expanded(child: body)]),
     );
   }
 }

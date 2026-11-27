@@ -5,6 +5,14 @@
 // a Razorpay order and returns what the app needs to open Razorpay Checkout.
 import { adminClient, corsHeaders, env, json, razorpayCreateOrder, userClient } from "../_shared/util.ts";
 
+/** "919999999999" / "9999999999" / "+91 99999 99999" -> "+919999999999" ("" if unknown). */
+function toIndianE164(phone?: string | null): string {
+  const d = (phone ?? "").replace(/\D/g, "");
+  if (d.length === 10) return `+91${d}`;
+  if (d.length === 12 && d.startsWith("91")) return `+${d}`;
+  return "";
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -57,7 +65,12 @@ Deno.serve(async (req) => {
         order_id: rzp.id,
         amount: rzp.amount,
         currency: rzp.currency,
-        prefill: { contact: user.phone ?? "", email: user.email ?? "" },
+        // Razorpay skips its "Contact details" step only for a valid number like
+        // +919999999999. Supabase stores phones without "+", e.g. 919999999999.
+        prefill: {
+          contact: toIndianE164(user.phone),
+          ...(user.email ? { email: user.email } : {}),
+        },
       },
     });
   } catch (e) {

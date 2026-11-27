@@ -9,7 +9,8 @@ const itemSelect = '*, categories(name)';
 /// Catalog queries shared by the customer app and the owner dashboard.
 /// Row-level security decides what each user can see.
 class CatalogApi {
-  static Future<List<ProductCategory>> categories({bool activeOnly = true}) async {
+  static Future<List<ProductCategory>> categories(
+      {bool activeOnly = true}) async {
     var q = supa.from('categories').select();
     if (activeOnly) q = q.eq('is_active', true);
     final rows = await q.order('sort_order').order('name');
@@ -31,21 +32,24 @@ class CatalogApi {
     final s = search?.trim() ?? '';
     if (s.isNotEmpty) {
       final escaped = s.replaceAll(RegExp(r'[,()%]'), ' ');
-      q = q.or('name.ilike.%$escaped%,brand.ilike.%$escaped%,barcode.eq.$escaped');
+      q = q.or(
+          'name.ilike.%$escaped%,brand.ilike.%$escaped%,barcode.eq.$escaped');
     }
     final rows = await q.order('name').range(offset, offset + limit - 1);
     return rows.map(Item.fromJson).toList();
   }
 
   static Future<StoreSettings> settings() async {
-    final row = await supa.from('store_settings').select().eq('id', 1).maybeSingle();
+    final row =
+        await supa.from('store_settings').select().eq('id', 1).maybeSingle();
     return row == null ? const StoreSettings() : StoreSettings.fromJson(row);
   }
 
   static Future<Profile?> myProfile() async {
     final uid = supa.auth.currentUser?.id;
     if (uid == null) return null;
-    final row = await supa.from('profiles').select().eq('id', uid).maybeSingle();
+    final row =
+        await supa.from('profiles').select().eq('id', uid).maybeSingle();
     return row == null ? null : Profile.fromJson(row);
   }
 }

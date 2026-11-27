@@ -81,6 +81,32 @@ def read_csv(src: dict, columns: dict) -> list[dict]:
         return [r for r in (normalise(raw, columns) for raw in reader) if r]
 
 
+def build_query(src: dict, base_dir: Path) -> str:
+    """SQL from "query" or "query_file", with {PROFILE_ID} / {ECOMMERCE_FILTER} filled in."""
+    if src.get("query_file"):
+        qpath = Path(src["query_file"])
+        if not qpath.is_absolute():
+            qpath = base_dir / qpath
+        query = qpath.read_text(encoding="utf-8")
+    else:
+        query = src["query"]
+    profile = int(src.get("profile_id", 1))  # int() also guards against SQL injection via config
+    ecommerce = "AND im.IsEcommerce = 1" if src.get("ecommerce_only") else ""
+    category_sql = TOC_CATEGORY_SOURCES.get(src.get("category_from", "generic"))
+    if category_sql is None:
+        raise ValueError(f"category_from must be one of {sorted(TOC_CATEGORY_SOURCES)}")
+    return (query.replace("{PROFILE_ID}", str(profile))
+                 .replace("{ECOMMERCE_FILTER}", ecommerce)
+                 .replace("{CATEGORY_EXPR}", category_sql))
+
+
+# Which TOC grouping becomes the app's category (fixed SQL, never taken from user input).
+TOC_CATEGORY_SOURCES = {
+    "generic": "(SELECT TOP 1 g.CompanyName FROM dbo.Generic g WHERE g.SRNO = im.DrugGroup)",
+    "category": "(SELECT TOP 1 ca.Data FROM dbo.GlobalVals ca WHERE ca.SrNo = im.Category AND ca.DataCode = 115)",
+}
+
+
 def read_odbc(src: dict, columns: dict) -> list[dict]:
     try:
         import pyodbc  # type: ignore
@@ -89,7 +115,7 @@ def read_odbc(src: dict, columns: dict) -> list[dict]:
     conn = pyodbc.connect(src["connection_string"], readonly=True, timeout=30)
     try:
         cur = conn.cursor()
-        cur.execute(src["query"])
+        cur.execute(src["_sql"])
         names = [d[0] for d in cur.description]
         rows = [dict(zip(names, rec)) for rec in cur.fetchall()]
     finally:
@@ -104,9 +130,17 @@ def read_source(cfg: dict) -> list[dict]:
     if kind == "csv":
         rows = read_csv(src, columns)
     elif kind == "odbc":
+        src["_sql"] = build_query(src, Path(cfg.get("_base_dir", ".")))
         rows = read_odbc(src, columns)
     else:
         raise ValueError(f"Unknown source type {kind!r}")
+    # Never publish an item without a selling price (it would show as Rs 0 in the app).
+    # Skipped items are hidden from the app by the "discontinue missing" step.
+    if cfg.get("skip_zero_price", True):
+        before = len(rows)
+        rows = [r for r in rows if r.get("price", 1) and r.get("price", 1) > 0]
+        if before != len(rows):
+            log.info("Skipped %d items with no selling price", before - len(rows))
     # Last row wins if a code repeats.
     return list({r["code"]: r for r in rows}.values())
 
@@ -257,6 +291,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg_path = Path(args.config).resolve()
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    cfg["_base_dir"] = str(cfg_path.parent)
     src = cfg.get("source", {})
     if src.get("type", "csv") == "csv" and not Path(src["path"]).is_absolute():
         src["path"] = str(cfg_path.parent / src["path"])
