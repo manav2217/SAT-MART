@@ -42,7 +42,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _addresses = list;
         _addressId = select ??
             _addressId ??
-            (list.isEmpty ? null : list.firstWhere((a) => a.isDefault, orElse: () => list.first).id);
+            (list.isEmpty
+                ? null
+                : list
+                    .firstWhere((a) => a.isDefault, orElse: () => list.first)
+                    .id);
         _loadingAddresses = false;
       });
     } catch (e) {
@@ -91,7 +95,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         try {
           await OrderService.verifyPayment(
             orderId: placed.id,
-            razorpayOrderId: result.orderId ?? placed.razorpay!['order_id'] as String,
+            razorpayOrderId:
+                result.orderId ?? placed.razorpay!['order_id'] as String,
             paymentId: result.paymentId!,
             signature: result.signature!,
           );
@@ -105,7 +110,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       Navigator.of(context).popUntil((r) => r.isFirst);
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: placed.id, justPlaced: true)),
+        MaterialPageRoute(
+            builder: (_) =>
+                OrderDetailScreen(orderId: placed.id, justPlaced: true)),
       );
     } catch (e) {
       _toast(friendlyError(e));
@@ -119,7 +126,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final cart = context.watch<Cart>();
     final s = context.watch<StoreState>().settings;
     final t = Theme.of(context).textTheme;
-    final fee = _fulfillment == 'delivery' ? s.deliveryFeeFor(cart.subtotal) : 0.0;
+    final fee =
+        _fulfillment == 'delivery' ? s.deliveryFeeFor(cart.subtotal) : 0.0;
     final total = cart.subtotal + fee;
 
     return Scaffold(
@@ -153,7 +161,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               children: [
                 Text('Deliver to', style: t.titleMedium),
                 const Spacer(),
-                TextButton.icon(onPressed: _addAddress, icon: const Icon(Icons.add), label: const Text('New address')),
+                TextButton.icon(
+                    onPressed: _addAddress,
+                    icon: const Icon(Icons.add),
+                    label: const Text('New address')),
               ],
             ),
             if (_loadingAddresses)
@@ -171,7 +182,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: ListTile(
                 leading: const Icon(Icons.store),
                 title: Text('Pick up from ${s.storeName}'),
-                subtitle: Text(s.address ?? 'We will notify you when your order is ready.'),
+                subtitle: Text(s.address ??
+                    'We will notify you when your order is ready.'),
               ),
             ),
           const SizedBox(height: 20),
@@ -191,7 +203,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 if (s.codEnabled)
                   RadioListTile<String>(
                     value: 'cod',
-                    title: Text(_fulfillment == 'delivery' ? 'Cash / UPI on delivery' : 'Pay at store'),
+                    title: Text(_fulfillment == 'delivery'
+                        ? 'Cash / UPI on delivery'
+                        : 'Pay at store'),
                     contentPadding: EdgeInsets.zero,
                   ),
               ],
@@ -201,11 +215,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           TextField(
             controller: _notes,
             maxLines: 2,
-            decoration: const InputDecoration(labelText: 'Note for the store (optional)'),
+            decoration: const InputDecoration(
+                labelText: 'Note for the store (optional)'),
           ),
           const Divider(height: 32),
           _line('Item total', rupees(cart.subtotal)),
-          if (_fulfillment == 'delivery') _line('Delivery fee', fee == 0 ? 'FREE' : rupees(fee)),
+          if (_fulfillment == 'delivery')
+            _line('Delivery fee', fee == 0 ? 'FREE' : rupees(fee)),
           const SizedBox(height: 4),
           _line('To pay', rupees(total), bold: true),
         ],
@@ -218,8 +234,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: _placing
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(_payment == 'online' ? 'Pay ${rupees(total)}' : 'Place order · ${rupees(total)}'),
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(_payment == 'online'
+                      ? 'Pay ${rupees(total)}'
+                      : 'Place order · ${rupees(total)}'),
             ),
           ),
         ),
@@ -228,10 +249,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _line(String a, String b, {bool bold = false}) {
-    final style = TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal, fontSize: bold ? 16 : null);
+    final style = TextStyle(
+        fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+        fontSize: bold ? 16 : null);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(children: [Text(a, style: style), const Spacer(), Text(b, style: style)]),
+      child: Row(children: [
+        Text(a, style: style),
+        const Spacer(),
+        Text(b, style: style)
+      ]),
     );
   }
 }
@@ -240,7 +267,11 @@ class RadioGroupList extends StatelessWidget {
   final List<Address> addresses;
   final String? selectedId;
   final ValueChanged<String?> onChanged;
-  const RadioGroupList({super.key, required this.addresses, required this.selectedId, required this.onChanged});
+  const RadioGroupList(
+      {super.key,
+      required this.addresses,
+      required this.selectedId,
+      required this.onChanged});
 
   @override
   Widget build(BuildContext context) {

@@ -16,6 +16,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Item>> _featured;
+  int _seenVersion = 0;
 
   @override
   void initState() {
@@ -33,6 +34,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final store = context.watch<StoreState>();
     final t = Theme.of(context).textTheme;
+    if (store.catalogVersion != _seenVersion) {
+      // Owner changed items in the dashboard: refetch offers (keeps old list visible meanwhile).
+      _seenVersion = store.catalogVersion;
+      final next = CatalogApi.items(featuredOnly: true, limit: 20);
+      next.then((_) {
+        if (mounted) setState(() => _featured = next);
+      }).catchError((_) {});
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -44,7 +53,10 @@ class _HomeScreenState extends State<HomeScreen> {
             child: TextField(
               readOnly: true,
               onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const ItemListScreen(title: 'Search', searchMode: true))),
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const ItemListScreen(
+                          title: 'Search', searchMode: true))),
               decoration: const InputDecoration(
                 hintText: 'Search atta, shampoo, lipstick…',
                 prefixIcon: Icon(Icons.search),
@@ -58,15 +70,18 @@ class _HomeScreenState extends State<HomeScreen> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
             if (!store.settings.isOpen)
               Container(
                 color: Theme.of(context).colorScheme.errorContainer,
                 padding: const EdgeInsets.all(12),
-                child: const Text('The store is closed right now. You can browse, but ordering is paused.'),
+                child: const Text(
+                    'The store is closed right now. You can browse, but ordering is paused.'),
               ),
             if (store.error != null)
-              Padding(padding: const EdgeInsets.all(16), child: Text(store.error!)),
+              Padding(
+                  padding: const EdgeInsets.all(16), child: Text(store.error!)),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text('Shop by category', style: t.titleMedium),
@@ -82,8 +97,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   final c = store.categories[i];
                   return ActionChip(
                     label: Text(c.name),
-                    onPressed: () => Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => ItemListScreen(title: c.name, categoryId: c.id))),
+                    onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => ItemListScreen(
+                                title: c.name, categoryId: c.id))),
                   );
                 },
               ),
@@ -96,14 +114,20 @@ class _HomeScreenState extends State<HomeScreen> {
               future: _featured,
               builder: (context, snap) {
                 if (snap.connectionState != ConnectionState.done) {
-                  return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+                  return const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()));
                 }
                 if (snap.hasError) {
-                  return Padding(padding: const EdgeInsets.all(16), child: Text(friendlyError(snap.error!)));
+                  return Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(friendlyError(snap.error!)));
                 }
                 final items = snap.data!;
                 if (items.isEmpty) {
-                  return const Padding(padding: EdgeInsets.all(16), child: Text('No offers right now.'));
+                  return const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('No offers right now.'));
                 }
                 return ItemGrid(items, shrinkWrap: true);
               },

@@ -23,15 +23,22 @@ class CartBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CartScreen())),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const CartScreen())),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  Text('${cart.count} item${cart.count == 1 ? '' : 's'} | ${rupees(cart.subtotal)}',
-                      style: TextStyle(color: scheme.onPrimary, fontWeight: FontWeight.bold)),
+                  Text(
+                      '${cart.count} item${cart.count == 1 ? '' : 's'} | ${rupees(cart.subtotal)}',
+                      style: TextStyle(
+                          color: scheme.onPrimary,
+                          fontWeight: FontWeight.bold)),
                   const Spacer(),
-                  Text('View cart', style: TextStyle(color: scheme.onPrimary, fontWeight: FontWeight.bold)),
+                  Text('View cart',
+                      style: TextStyle(
+                          color: scheme.onPrimary,
+                          fontWeight: FontWeight.bold)),
                   Icon(Icons.chevron_right, color: scheme.onPrimary),
                 ],
               ),

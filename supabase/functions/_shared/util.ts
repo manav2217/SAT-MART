@@ -19,9 +19,28 @@ export function env(name: string): string {
   return v;
 }
 
+/**
+ * Supabase API key for edge functions. Newer projects expose the new keys as JSON
+ * (SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS, e.g. {"default":"sb_..."});
+ * older ones expose SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY.
+ */
+function apiKey(kind: "publishable" | "secret"): string {
+  const json = Deno.env.get(kind === "publishable" ? "SUPABASE_PUBLISHABLE_KEYS" : "SUPABASE_SECRET_KEYS");
+  if (json) {
+    try {
+      const keys = JSON.parse(json) as Record<string, string>;
+      const k = keys["default"] ?? Object.values(keys)[0];
+      if (k) return k;
+    } catch {
+      // fall through to the legacy variable
+    }
+  }
+  return env(kind === "publishable" ? "SUPABASE_ANON_KEY" : "SUPABASE_SERVICE_ROLE_KEY");
+}
+
 /** Client that acts as the signed-in user (RLS + auth.uid() apply). */
 export function userClient(req: Request): SupabaseClient {
-  return createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), {
+  return createClient(env("SUPABASE_URL"), apiKey("publishable"), {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     auth: { persistSession: false },
   });
@@ -29,7 +48,7 @@ export function userClient(req: Request): SupabaseClient {
 
 /** Service-role client. Bypasses RLS: only use for trusted server-side writes. */
 export function adminClient(): SupabaseClient {
-  return createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+  return createClient(env("SUPABASE_URL"), apiKey("secret"), {
     auth: { persistSession: false },
   });
 }

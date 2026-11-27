@@ -20,6 +20,7 @@ class CategoriesScreen extends StatelessWidget {
           : RefreshIndicator(
               onRefresh: store.load,
               child: GridView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(12),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 160,
@@ -33,16 +34,22 @@ class CategoriesScreen extends StatelessWidget {
                   return Card(
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => ItemListScreen(title: c.name, categoryId: c.id))),
+                      onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => ItemListScreen(
+                                  title: c.name, categoryId: c.id))),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          ClipRRect(borderRadius: BorderRadius.circular(8), child: ItemImage(c.imageUrl, size: 72)),
+                          ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: ItemImage(c.imageUrl, size: 72)),
                           const SizedBox(height: 8),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Text(c.name, textAlign: TextAlign.center, maxLines: 2),
+                            child: Text(c.name,
+                                textAlign: TextAlign.center, maxLines: 2),
                           ),
                         ],
                       ),

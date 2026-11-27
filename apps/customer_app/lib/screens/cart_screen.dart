@@ -23,7 +23,8 @@ class CartScreen extends StatelessWidget {
 
     if (cart.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Cart'), automaticallyImplyLeading: !embedded),
+        appBar: AppBar(
+            title: const Text('Cart'), automaticallyImplyLeading: !embedded),
         body: const Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -43,7 +44,9 @@ class CartScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Cart'),
         automaticallyImplyLeading: !embedded,
-        actions: [TextButton(onPressed: cart.clear, child: const Text('Clear'))],
+        actions: [
+          TextButton(onPressed: cart.clear, child: const Text('Clear'))
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(12),
@@ -55,8 +58,10 @@ class CartScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
                 child: ItemImage(line.item.imageUrl, size: 52),
               ),
-              title: Text(line.item.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${line.item.unit ?? ''}  ·  ${rupees(line.item.price)}'),
+              title: Text(line.item.name,
+                  maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                  '${line.item.unit ?? ''}  ·  ${rupees(line.item.price)}'),
               trailing: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -69,8 +74,10 @@ class CartScreen extends StatelessWidget {
             ),
           const Divider(height: 32),
           _row('Item total', rupees(cart.subtotal)),
-          if (cart.savings > 0) _row('You save', rupees(cart.savings), color: scheme.tertiary),
-          if (settings.freeDeliveryAbove != null && cart.subtotal < settings.freeDeliveryAbove!)
+          if (cart.savings > 0)
+            _row('You save', rupees(cart.savings), color: scheme.tertiary),
+          if (settings.freeDeliveryAbove != null &&
+              cart.subtotal < settings.freeDeliveryAbove!)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
@@ -95,11 +102,15 @@ class CartScreen extends StatelessWidget {
                 : () async {
                     if (!await LoginScreen.ensureSignedIn(context)) return;
                     if (!context.mounted) return;
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const CheckoutScreen()));
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const CheckoutScreen()));
                   },
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(settings.isOpen ? 'Proceed to checkout' : 'Store closed'),
+              child: Text(
+                  settings.isOpen ? 'Proceed to checkout' : 'Store closed'),
             ),
           ),
         ),
@@ -113,7 +124,8 @@ class CartScreen extends StatelessWidget {
           children: [
             Text(label, style: TextStyle(color: color)),
             const Spacer(),
-            Text(value, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+            Text(value,
+                style: TextStyle(color: color, fontWeight: FontWeight.w600)),
           ],
         ),
       );

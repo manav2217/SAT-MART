@@ -39,31 +39,44 @@ class _OrderList extends StatefulWidget {
 
 class _OrderListState extends State<_OrderList> {
   // Live stream: status changes from the store show up without refreshing.
-  final _stream = OrderService.myOrders();
+  var _stream = OrderService.myOrders();
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Order>>(
       stream: _stream,
       builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text(friendlyError(snap.error!)));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (snap.hasError) {
+          return Center(child: Text(friendlyError(snap.error!)));
+        }
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         final orders = snap.data!;
         if (orders.isEmpty) return const Center(child: Text('No orders yet'));
-        return ListView.separated(
-          itemCount: orders.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
-          itemBuilder: (_, i) {
-            final o = orders[i];
-            return ListTile(
-              title: Text('Order ${o.displayNo} · ${rupees(o.total)}'),
-              subtitle: Text('${formatDateTime(o.createdAt)}\n${o.isDelivery ? 'Delivery' : 'Pickup'} · ${o.paymentLabel}'),
-              isThreeLine: true,
-              trailing: StatusChip(o.status),
-              onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: o.id))),
-            );
-          },
+        return RefreshIndicator(
+          // Reconnects the live feed (e.g. after the phone was offline).
+          onRefresh: () async =>
+              setState(() => _stream = OrderService.myOrders()),
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemCount: orders.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (_, i) {
+              final o = orders[i];
+              return ListTile(
+                title: Text('Order ${o.displayNo} · ${rupees(o.total)}'),
+                subtitle: Text(
+                    '${formatDateTime(o.createdAt)}\n${o.isDelivery ? 'Delivery' : 'Pickup'} · ${o.paymentLabel}'),
+                isThreeLine: true,
+                trailing: StatusChip(o.status),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => OrderDetailScreen(orderId: o.id))),
+              );
+            },
+          ),
         );
       },
     );

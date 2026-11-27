@@ -18,4 +18,18 @@ void main() {
       {'item_id': 'a', 'qty': 1}
     ]);
   });
+
+  test('pincode response parsing', () {
+    const body = '[{"Status":"Success","PostOffice":['
+        '{"Name":"Manekbag","District":"Ahmedabad","State":"Gujarat"},'
+        '{"Name":"Azad Society","District":"Ahmedabad","State":"Gujarat"},'
+        '{"Name":"Manekbag","District":"Ahmedabad","State":"Gujarat"}]}]';
+    final info = PincodeLookup.parse('380015', body)!;
+    expect(info.city, 'Ahmedabad');
+    expect(info.state, 'Gujarat');
+    expect(info.areas, ['Azad Society', 'Manekbag']);
+    expect(PincodeLookup.parse('999999', '[{"Status":"Error","PostOffice":null}]'), isNull);
+    expect(PincodeLookup.isValid('380015'), isTrue);
+    expect(PincodeLookup.isValid('012345'), isFalse);
+  });
 }

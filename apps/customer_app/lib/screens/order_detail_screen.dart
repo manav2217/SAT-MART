@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:sat_core/sat_core.dart';
 
@@ -7,22 +9,60 @@ import 'orders_screen.dart';
 class OrderDetailScreen extends StatefulWidget {
   final String orderId;
   final bool justPlaced;
-  const OrderDetailScreen({super.key, required this.orderId, this.justPlaced = false});
+  const OrderDetailScreen(
+      {super.key, required this.orderId, this.justPlaced = false});
 
   @override
   State<OrderDetailScreen> createState() => _OrderDetailScreenState();
 }
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
-  late Future<Order> _future;
+  Order? _order;
+  String? _error;
+  StreamSubscription<List<Map<String, dynamic>>>? _live;
 
   @override
   void initState() {
     super.initState();
-    _future = OrderService.orderWithItems(widget.orderId);
+    _fetch();
+    // Live status from the database. Compared with what is on screen (not with the
+    // previous event), so the screen can never get stuck on an old status.
+    _live = supa
+        .from('orders')
+        .stream(primaryKey: ['id'])
+        .eq('id', widget.orderId)
+        .listen((rows) {
+          if (rows.isEmpty || !mounted) return;
+          final o = _order;
+          final row = rows.first;
+          if (o == null ||
+              row['status'] != o.status.value ||
+              row['payment_status'] != o.paymentStatus) {
+            _fetch();
+          }
+        }, onError: (_) {});
   }
 
-  void _reload() => setState(() => _future = OrderService.orderWithItems(widget.orderId));
+  @override
+  void dispose() {
+    _live?.cancel();
+    super.dispose();
+  }
+
+  /// Loads the order with its items. Used on open, pull-to-refresh and live changes.
+  Future<void> _fetch() async {
+    try {
+      final o = await OrderService.orderWithItems(widget.orderId);
+      if (mounted) {
+        setState(() {
+          _order = o;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyError(e));
+    }
+  }
 
   Future<void> _cancel() async {
     final ok = await showDialog<bool>(
@@ -30,17 +70,24 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       builder: (c) => AlertDialog(
         title: const Text('Cancel this order?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('No')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Yes, cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('No')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Yes, cancel')),
         ],
       ),
     );
     if (ok != true) return;
     try {
       await OrderService.cancel(widget.orderId);
-      _reload();
+      await _fetch();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      }
     }
   }
 
@@ -64,18 +111,25 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final t = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Order details')),
-      body: FutureBuilder<Order>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text(friendlyError(snap.error!)));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-          final o = snap.data!;
+      body: Builder(
+        builder: (context) {
+          final o = _order;
+          if (o == null && _error != null) {
+            return Center(
+                child: TextButton(
+                    onPressed: _fetch, child: Text('$_error\nTap to retry')));
+          }
+          if (o == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final steps = o.isDelivery ? _deliverySteps : _pickupSteps;
           final current = steps.indexOf(o.status);
 
           return RefreshIndicator(
-            onRefresh: () async => _reload(),
+            onRefresh: _fetch,
             child: ListView(
+              // Pull-to-refresh must work even when the order fits on one screen.
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
                 if (widget.justPlaced)
@@ -84,7 +138,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     child: const ListTile(
                       leading: Icon(Icons.check_circle, size: 36),
                       title: Text('Order placed!'),
-                      subtitle: Text('We will update you as your order moves along.'),
+                      subtitle:
+                          Text('We will update you as your order moves along.'),
                     ),
                   ),
                 const SizedBox(height: 12),
@@ -108,9 +163,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                           title: Text(steps[i].label),
                           content: const SizedBox.shrink(),
                           isActive: i <= current,
-                          state: i < current || o.status == OrderStatus.completed
-                              ? StepState.complete
-                              : StepState.indexed,
+                          state:
+                              i < current || o.status == OrderStatus.completed
+                                  ? StepState.complete
+                                  : StepState.indexed,
                         ),
                     ],
                   ),
@@ -120,23 +176,29 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     title: Text(l.name),
-                    subtitle: Text('${formatQty(l.qty)} × ${rupees(l.price)}${l.unit != null ? '  ·  ${l.unit}' : ''}'),
+                    subtitle: Text(
+                        '${formatQty(l.qty)} × ${rupees(l.price)}${l.unit != null ? '  ·  ${l.unit}' : ''}'),
                     trailing: Text(rupees(l.lineTotal)),
                   ),
                 const Divider(),
                 _row('Item total', rupees(o.subtotal)),
-                if (o.isDelivery) _row('Delivery fee', o.deliveryFee == 0 ? 'FREE' : rupees(o.deliveryFee)),
+                if (o.isDelivery)
+                  _row('Delivery fee',
+                      o.deliveryFee == 0 ? 'FREE' : rupees(o.deliveryFee)),
                 _row('Total', rupees(o.total), bold: true),
                 _row('Payment', '${o.paymentLabel}${o.isPaid ? ' ✓' : ''}'),
                 if (o.address != null) ...[
                   const SizedBox(height: 12),
                   Text('Delivery address', style: t.titleSmall),
-                  Text('${o.address!.recipientName}, ${o.address!.phone}\n${o.address!.oneLine}'),
+                  Text(
+                      '${o.address!.recipientName}, ${o.address!.phone}\n${o.address!.oneLine}'),
                 ],
-                if (o.status == OrderStatus.placed || o.status == OrderStatus.pendingPayment) ...[
+                if (o.status == OrderStatus.placed ||
+                    o.status == OrderStatus.pendingPayment) ...[
                   const SizedBox(height: 24),
                   if (!o.isPaid)
-                    OutlinedButton(onPressed: _cancel, child: const Text('Cancel order')),
+                    OutlinedButton(
+                        onPressed: _cancel, child: const Text('Cancel order')),
                 ],
               ],
             ),
@@ -150,7 +212,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final s = TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(children: [Text(a, style: s), const Spacer(), Text(b, style: s)]),
+      child:
+          Row(children: [Text(a, style: s), const Spacer(), Text(b, style: s)]),
     );
   }
 }

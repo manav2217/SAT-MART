@@ -32,7 +32,9 @@ class OrderService {
       o['id'] as String,
       (o['order_no'] as num).toInt(),
       toDouble(o['total']),
-      data['razorpay'] == null ? null : Map<String, dynamic>.from(data['razorpay'] as Map),
+      data['razorpay'] == null
+          ? null
+          : Map<String, dynamic>.from(data['razorpay'] as Map),
     );
   }
 
@@ -66,25 +68,40 @@ class OrderService {
   }
 
   static Future<Order> orderWithItems(String id) async {
-    final row = await supa.from('orders').select('*, order_items(*)').eq('id', id).single();
+    final row = await supa
+        .from('orders')
+        .select('*, order_items(*)')
+        .eq('id', id)
+        .single();
     return Order.fromJson(row);
   }
 
   // ---- addresses ----
   static Future<List<Address>> addresses() async {
-    final rows = await supa.from('addresses').select().order('is_default', ascending: false).order('created_at');
+    final rows = await supa
+        .from('addresses')
+        .select()
+        .order('is_default', ascending: false)
+        .order('created_at');
     return rows.map(Address.fromJson).toList();
   }
 
   static Future<Address> saveAddress(Address a) async {
     final uid = supa.auth.currentUser!.id;
     if (a.isDefault) {
-      await supa.from('addresses').update({'is_default': false}).eq('user_id', uid);
+      await supa
+          .from('addresses')
+          .update({'is_default': false}).eq('user_id', uid);
     }
     final payload = {...a.toJson(), 'user_id': uid};
     final row = a.id == null
         ? await supa.from('addresses').insert(payload).select().single()
-        : await supa.from('addresses').update(payload).eq('id', a.id!).select().single();
+        : await supa
+            .from('addresses')
+            .update(payload)
+            .eq('id', a.id!)
+            .select()
+            .single();
     return Address.fromJson(row);
   }
 

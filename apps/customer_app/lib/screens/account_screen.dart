@@ -33,14 +33,19 @@ class AccountScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.location_on_outlined),
                   title: const Text('Saved addresses'),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const _AddressesScreen())),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const _AddressesScreen())),
                 ),
               ],
               const Divider(),
               ListTile(
                 leading: const Icon(Icons.store_outlined),
                 title: Text(settings.storeName),
-                subtitle: Text([settings.address, settings.phone].whereType<String>().join('\n')),
+                subtitle: Text([settings.address, settings.phone]
+                    .whereType<String>()
+                    .join('\n')),
               ),
               if (user != null)
                 ListTile(
@@ -83,15 +88,23 @@ class _ProfileTileState extends State<_ProfileTile> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Your name'),
-        content: TextField(controller: c, autofocus: true, textCapitalization: TextCapitalization.words),
+        content: TextField(
+            controller: c,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, c.text.trim()),
+              child: const Text('Save')),
         ],
       ),
     );
     if (name == null || name.isEmpty) return;
-    await supa.from('profiles').update({'full_name': name}).eq('id', supa.auth.currentUser!.id);
+    await supa
+        .from('profiles')
+        .update({'full_name': name}).eq('id', supa.auth.currentUser!.id);
     _load();
   }
 
@@ -100,7 +113,9 @@ class _ProfileTileState extends State<_ProfileTile> {
     final user = supa.auth.currentUser;
     return ListTile(
       leading: const CircleAvatar(child: Icon(Icons.person)),
-      title: Text(_profile?.fullName?.isNotEmpty == true ? _profile!.fullName! : 'Add your name'),
+      title: Text(_profile?.fullName?.isNotEmpty == true
+          ? _profile!.fullName!
+          : 'Add your name'),
       subtitle: Text(user?.phone ?? user?.email ?? ''),
       trailing: const Icon(Icons.edit_outlined),
       onTap: _editName,
@@ -121,8 +136,8 @@ class _AddressesScreenState extends State<_AddressesScreen> {
   void _reload() => setState(() => _future = OrderService.addresses());
 
   Future<void> _open([Address? a]) async {
-    final saved = await Navigator.push<Address>(
-        context, MaterialPageRoute(builder: (_) => AddressFormScreen(existing: a)));
+    final saved = await Navigator.push<Address>(context,
+        MaterialPageRoute(builder: (_) => AddressFormScreen(existing: a)));
     if (saved != null) _reload();
   }
 
@@ -138,14 +153,19 @@ class _AddressesScreenState extends State<_AddressesScreen> {
       body: FutureBuilder<List<Address>>(
         future: _future,
         builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final list = snap.data!;
-          if (list.isEmpty) return const Center(child: Text('No addresses yet'));
+          if (list.isEmpty) {
+            return const Center(child: Text('No addresses yet'));
+          }
           return ListView(
             children: [
               for (final a in list)
                 ListTile(
-                  title: Text('${a.label}${a.isDefault ? ' (default)' : ''} · ${a.recipientName}'),
+                  title: Text(
+                      '${a.label}${a.isDefault ? ' (default)' : ''} · ${a.recipientName}'),
                   subtitle: Text(a.oneLine),
                   onTap: () => _open(a),
                   trailing: IconButton(

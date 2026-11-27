@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:sat_core/sat_core.dart';
+
+import '../store.dart';
 
 import '../widgets/cart_bar.dart';
 import '../widgets/item_card.dart';
@@ -11,7 +14,11 @@ class ItemListScreen extends StatefulWidget {
   final String title;
   final String? categoryId;
   final bool searchMode;
-  const ItemListScreen({super.key, required this.title, this.categoryId, this.searchMode = false});
+  const ItemListScreen(
+      {super.key,
+      required this.title,
+      this.categoryId,
+      this.searchMode = false});
 
   @override
   State<ItemListScreen> createState() => _ItemListScreenState();
@@ -27,12 +34,15 @@ class _ItemListScreenState extends State<ItemListScreen> {
   int _generation = 0;
   String? _error;
   Timer? _debounce;
+  int? _seenVersion;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400) _load();
+      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400) {
+        _load();
+      }
     });
     if (!widget.searchMode) _load();
   }
@@ -74,7 +84,9 @@ class _ItemListScreenState extends State<ItemListScreen> {
         _hasMore = page.length == _page;
       });
     } catch (e) {
-      if (mounted && gen == _generation) setState(() => _error = friendlyError(e));
+      if (mounted && gen == _generation) {
+        setState(() => _error = friendlyError(e));
+      }
     } finally {
       if (mounted && gen == _generation) setState(() => _loading = false);
     }
@@ -83,11 +95,19 @@ class _ItemListScreenState extends State<ItemListScreen> {
   void _onSearch(String q) {
     _query = q;
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () => _load(reset: true));
+    _debounce =
+        Timer(const Duration(milliseconds: 350), () => _load(reset: true));
   }
 
   @override
   Widget build(BuildContext context) {
+    final version = context.watch<StoreState>().catalogVersion;
+    if (_seenVersion == null) {
+      _seenVersion = version;
+    } else if (version != _seenVersion) {
+      _seenVersion = version;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _load(reset: true));
+    }
     Widget body;
     if (_error != null && _items.isEmpty) {
       body = Center(child: Text(_error!));
@@ -95,7 +115,9 @@ class _ItemListScreenState extends State<ItemListScreen> {
       body = const Center(child: CircularProgressIndicator());
     } else if (_items.isEmpty) {
       body = Center(
-        child: Text(widget.searchMode && _query.trim().length < 2 ? 'Type at least 2 letters' : 'No items found'),
+        child: Text(widget.searchMode && _query.trim().length < 2
+            ? 'Type at least 2 letters'
+            : 'No items found'),
       );
     } else {
       body = ItemGrid(_items, controller: _scroll);

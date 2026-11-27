@@ -9,7 +9,8 @@ class LoginScreen extends StatefulWidget {
   /// Shows the login screen if needed. Returns true when the user is signed in.
   static Future<bool> ensureSignedIn(BuildContext context) async {
     if (supa.auth.currentUser != null) return true;
-    final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+    final ok = await Navigator.push<bool>(
+        context, MaterialPageRoute(builder: (_) => const LoginScreen()));
     return ok == true;
   }
 
@@ -27,7 +28,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   String get _e164 {
     final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
-    final local = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+    final local =
+        digits.length > 10 ? digits.substring(digits.length - 10) : digits;
     return '+91$local';
   }
 
@@ -44,10 +46,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _verify() async {
     await _run(() async {
-      await supa.auth.verifyOTP(phone: _e164, token: _otp.text.trim(), type: OtpType.sms);
+      await supa.auth
+          .verifyOTP(phone: _e164, token: _otp.text.trim(), type: OtpType.sms);
       final name = _name.text.trim();
       if (name.isNotEmpty) {
-        await supa.from('profiles').update({'full_name': name}).eq('id', supa.auth.currentUser!.id);
+        await supa
+            .from('profiles')
+            .update({'full_name': name}).eq('id', supa.auth.currentUser!.id);
       }
       if (mounted) Navigator.pop(context, true);
     });
@@ -84,7 +89,10 @@ class _LoginScreenState extends State<LoginScreen> {
             enabled: !_otpSent,
             keyboardType: TextInputType.phone,
             maxLength: 10,
-            decoration: const InputDecoration(labelText: 'Mobile number', prefixText: '+91 ', counterText: ''),
+            decoration: const InputDecoration(
+                labelText: 'Mobile number',
+                prefixText: '+91 ',
+                counterText: ''),
           ),
           if (_otpSent) ...[
             const SizedBox(height: 16),
@@ -93,25 +101,31 @@ class _LoginScreenState extends State<LoginScreen> {
               autofocus: true,
               keyboardType: TextInputType.number,
               maxLength: 6,
-              decoration: const InputDecoration(labelText: 'OTP', counterText: ''),
+              decoration:
+                  const InputDecoration(labelText: 'OTP', counterText: ''),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Your name (optional)'),
+              decoration:
+                  const InputDecoration(labelText: 'Your name (optional)'),
             ),
           ],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              child: Text(_error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _busy ? null : (_otpSent ? _verify : _sendOtp),
             child: _busy
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2))
                 : Text(_otpSent ? 'Verify & continue' : 'Send OTP'),
           ),
           if (_otpSent)

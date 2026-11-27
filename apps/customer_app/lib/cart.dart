@@ -15,8 +15,13 @@ class Cart extends ChangeNotifier {
   bool get isEmpty => _lines.isEmpty;
   int get count => _lines.values.fold(0, (s, l) => s + l.qty);
   double get subtotal => _lines.values.fold(0.0, (s, l) => s + l.total);
-  double get savings =>
-      _lines.values.fold(0.0, (s, l) => s + (l.item.mrp > l.item.price ? (l.item.mrp - l.item.price) * l.qty : 0));
+  double get savings => _lines.values.fold(
+      0.0,
+      (s, l) =>
+          s +
+          (l.item.mrp > l.item.price
+              ? (l.item.mrp - l.item.price) * l.qty
+              : 0));
 
   int qtyOf(String itemId) => _lines[itemId]?.qty ?? 0;
 

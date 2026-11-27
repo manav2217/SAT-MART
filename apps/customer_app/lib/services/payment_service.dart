@@ -41,10 +41,12 @@ class PaymentService {
       finish(PaymentResult.failed(r.message ?? 'Payment was not completed'));
     });
     rzp.on(Razorpay.EVENT_EXTERNAL_WALLET, (ExternalWalletResponse r) {
-      finish(PaymentResult.failed('${r.walletName ?? 'Wallet'} payments are not supported'));
+      finish(PaymentResult.failed(
+          '${r.walletName ?? 'Wallet'} payments are not supported'));
     });
 
-    final prefill = Map<String, dynamic>.from(razorpay['prefill'] as Map? ?? {});
+    final prefill =
+        Map<String, dynamic>.from(razorpay['prefill'] as Map? ?? {});
     rzp.open({
       'key': razorpay['key_id'],
       'amount': razorpay['amount'],

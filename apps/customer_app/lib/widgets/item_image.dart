@@ -13,7 +13,8 @@ class ItemImage extends StatelessWidget {
       height: size,
       color: scheme.surfaceContainerHighest,
       alignment: Alignment.center,
-      child: Icon(Icons.shopping_basket_outlined, size: size * 0.4, color: scheme.outline),
+      child: Icon(Icons.shopping_basket_outlined,
+          size: size * 0.4, color: scheme.outline),
     );
     if (url == null || url!.isEmpty) return placeholder;
     return Image.network(

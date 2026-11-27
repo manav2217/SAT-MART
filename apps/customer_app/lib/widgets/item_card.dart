@@ -16,7 +16,8 @@ class ItemCard extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ItemDetailScreen(item))),
+        onTap: () => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => ItemDetailScreen(item))),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Column(
@@ -32,16 +33,26 @@ class ItemCard extends StatelessWidget {
                   ),
                   if (item.discountPercent > 0)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: scheme.tertiary, borderRadius: BorderRadius.circular(4)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                          color: scheme.tertiary,
+                          borderRadius: BorderRadius.circular(4)),
                       child: Text('${item.discountPercent}% OFF',
-                          style: t.labelSmall?.copyWith(color: scheme.onTertiary, fontWeight: FontWeight.bold)),
+                          style: t.labelSmall?.copyWith(
+                              color: scheme.onTertiary,
+                              fontWeight: FontWeight.bold)),
                     ),
                 ],
               ),
               const SizedBox(height: 6),
-              Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium),
-              if (item.unit != null) Text(item.unit!, style: t.bodySmall?.copyWith(color: scheme.outline)),
+              Text(item.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodyMedium),
+              if (item.unit != null)
+                Text(item.unit!,
+                    style: t.bodySmall?.copyWith(color: scheme.outline)),
               const Spacer(),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -50,11 +61,14 @@ class ItemCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(rupees(item.price), style: t.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                        Text(rupees(item.price),
+                            style: t.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.bold)),
                         if (item.mrp > item.price)
                           Text(rupees(item.mrp),
                               style: t.bodySmall?.copyWith(
-                                  decoration: TextDecoration.lineThrough, color: scheme.outline)),
+                                  decoration: TextDecoration.lineThrough,
+                                  color: scheme.outline)),
                       ],
                     ),
                   ),
@@ -74,7 +88,8 @@ class ItemGrid extends StatelessWidget {
   final List<Item> items;
   final bool shrinkWrap;
   final ScrollController? controller;
-  const ItemGrid(this.items, {super.key, this.shrinkWrap = false, this.controller});
+  const ItemGrid(this.items,
+      {super.key, this.shrinkWrap = false, this.controller});
 
   @override
   Widget build(BuildContext context) {

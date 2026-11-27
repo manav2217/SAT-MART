@@ -16,14 +16,16 @@ class AddButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     if (!item.inStock) {
-      return Text('Out of stock', style: TextStyle(color: scheme.error, fontSize: 12));
+      return Text('Out of stock',
+          style: TextStyle(color: scheme.error, fontSize: 12));
     }
 
     void add() {
       if (!cart.add(item)) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Only ${formatQty(item.stock)} available')));
+          ..showSnackBar(SnackBar(
+              content: Text('Only ${formatQty(item.stock)} available')));
       }
     }
 
@@ -32,7 +34,8 @@ class AddButton extends StatelessWidget {
         height: 32,
         child: OutlinedButton(
           onPressed: add,
-          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
+          style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16)),
           child: const Text('ADD'),
         ),
       );
@@ -40,14 +43,17 @@ class AddButton extends StatelessWidget {
 
     return Container(
       height: 32,
-      decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+          color: scheme.primary, borderRadius: BorderRadius.circular(16)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           _StepIcon(Icons.remove, () => cart.remove(item)),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text('$qty', style: TextStyle(color: scheme.onPrimary, fontWeight: FontWeight.bold)),
+            child: Text('$qty',
+                style: TextStyle(
+                    color: scheme.onPrimary, fontWeight: FontWeight.bold)),
           ),
           _StepIcon(Icons.add, add),
         ],
@@ -67,7 +73,8 @@ class _StepIcon extends StatelessWidget {
         customBorder: const CircleBorder(),
         child: Padding(
           padding: const EdgeInsets.all(6),
-          child: Icon(icon, size: 18, color: Theme.of(context).colorScheme.onPrimary),
+          child: Icon(icon,
+              size: 18, color: Theme.of(context).colorScheme.onPrimary),
         ),
       );
 }

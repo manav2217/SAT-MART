@@ -34,8 +34,10 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: [
-          const NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Shop'),
-          const NavigationDestination(icon: Icon(Icons.grid_view_outlined), label: 'Categories'),
+          const NavigationDestination(
+              icon: Icon(Icons.storefront_outlined), label: 'Shop'),
+          const NavigationDestination(
+              icon: Icon(Icons.grid_view_outlined), label: 'Categories'),
           NavigationDestination(
             icon: Badge(
               isLabelVisible: count > 0,
@@ -44,8 +46,10 @@ class _HomeShellState extends State<HomeShell> {
             ),
             label: 'Cart',
           ),
-          const NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Orders'),
-          const NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
+          const NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined), label: 'Orders'),
+          const NavigationDestination(
+              icon: Icon(Icons.person_outline), label: 'Account'),
         ],
       ),
     );
