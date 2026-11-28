@@ -69,7 +69,7 @@ class DashboardPush extends ChangeNotifier {
       }
       FirebaseMessaging.instance.onTokenRefresh.listen(_register);
     } catch (e) {
-      debugPrint('Dashboard push unavailable: $e');
+      logError(e, null, 'dashboard push init');
       available = false;
     }
     notifyListeners();
@@ -112,7 +112,9 @@ class DashboardPush extends ChangeNotifier {
     try {
       await supa.rpc('unregister_device_token', params: {'p_token': t});
       await FirebaseMessaging.instance.deleteToken();
-    } catch (_) {}
+    } catch (e) {
+      logError(e, null, 'push disable');
+    }
     _token = null;
     enabled = false;
     notifyListeners();

@@ -279,7 +279,9 @@ class _DeliverToCardState extends State<_DeliverToCard> {
     try {
       final list = await OrderService.addresses();
       if (mounted) setState(() => _addresses = list);
-    } catch (_) {/* offline: keep what we have */}
+    } catch (e) {
+      logError(e, null, 'home_screen'); /* offline: keep what we have */
+    }
   }
 
   Future<void> _addNew() async {
@@ -344,7 +346,9 @@ class _DeliverToCardState extends State<_DeliverToCard> {
           pincode: picked.pincode,
           isDefault: true,
         ));
-      } catch (_) {}
+      } catch (e) {
+        logError(e, null, 'home_screen');
+      }
       await _load();
     }
   }

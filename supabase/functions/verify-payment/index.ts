@@ -2,7 +2,7 @@
 // Body: { order_id, razorpay_order_id, razorpay_payment_id, razorpay_signature }
 // Called by the app right after Razorpay Checkout succeeds. Verifies the
 // signature with the key secret and marks the order paid.
-import { adminClient, corsHeaders, env, hmacSha256Hex, json, safeEqual, userClient } from "../_shared/util.ts";
+import { adminClient, corsHeaders, env, hmacSha256Hex, json, safeEqual, serverError, userClient } from "../_shared/util.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -37,10 +37,10 @@ Deno.serve(async (req) => {
       p_provider_payment_id: razorpay_payment_id,
       p_raw: b,
     });
-    if (error) return json({ error: error.message }, 500);
+    if (error) return serverError("verify-payment mark_order_paid", error);
 
     return json({ ok: true });
   } catch (e) {
-    return json({ error: (e as Error).message }, 500);
+    return serverError("verify-payment", e);
   }
 });

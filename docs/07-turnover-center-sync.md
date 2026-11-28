@@ -20,6 +20,7 @@ Tables used (all read-only):
 | `Company` | Brand name (`ItemMaster.CompanySrNo` → `Company.SrNo`) |
 | `Generic` | Group name via `ItemMaster.DrugGroup` |
 | `GlobalVals` | Category name via `ItemMaster.Category` where `DataCode = 115` |
+| `ItemCmpBar` | Barcodes per item (`ISrNo` → `BarCode`). `ItemMaster.BarCode` is filled for only 15 of 12,030 items, so the sync uses the latest barcode from here |
 | `ItemCmpBar` | Probably extra barcodes per item (columns not confirmed) |
 | `Profile` | Shops/firms in the database |
 
@@ -95,3 +96,52 @@ The CSV columns (`code, name, barcode, group, brand, unit, mrp, price, stock, gs
 
 - The read-only login and all queries touch only item tables: no customers, bills or accounts.
 - Files copied from TOC (`toc_reference/`, `metadata/`) are in `.gitignore`. A full database backup, if taken, must not be put in the project folder.
+
+## Findings from the real TOC data (28 Nov 2026)
+
+- SAT MART is `ProfileId = 1317`, with 12,030 items in `ItemMaster`.
+- Barcodes: `ItemMaster.BarCode` is almost always empty; real barcodes are in `ItemCmpBar`. The `BarCode` table is empty (it is the label-printing queue).
+- Categories: about 455 items have a TOC Category and about 160 have a Drug group (the rest are blank or `NA`). The sync uses Category first, then Drug group (`category_from: "auto"`). Other items arrive without a category, for the owner to assign.
+- Photos: `ItemImages` holds 1 file name and no image data, so photos must be added in the dashboard.
+- HSN codes: about 6,300 items have a real HSN code; about 5,740 have `00`/`0` (not filled).
+- Stock and flags: 7,511 items in stock, 12,002 with a price, 4,401 marked `IsEcommerce`. `IStatus = 1` marks 3 blocked placeholder items (excluded).
+- `ItemType`, `IClass`, `MatType`, `Location` are almost all empty or `-2`, so they are not used.
+- `GujName` (Gujarati name) is filled for most items. Not synced yet (needs a new column in `items`).
+- 336 published items have negative stock in TOC (sold without a purchase entry). The app shows them as out of stock.
+- `TSalesRate` usually equals the newest batch rate; the sync uses the batch rate (`Stock.SRate`).
+
+## Categories (`sync_agent/categories.py`)
+
+With `"categorize": true` (default) every item gets one of ~20 app categories, worked out in this order:
+
+1. TOC's own Category or Drug group, mapped to ours (e.g. `TOOTHPEST` → Personal Care).
+2. HSN code: 6-digit, then 4-digit heading, then 2-digit chapter (e.g. `0902` → Tea & Coffee, `09` → Masala & Spices).
+3. Keywords in the item name, English and Gujarati transliterations (e.g. `TOOR DAL` → Atta, Rice & Dal, `SUNTH` → Masala & Spices).
+4. Others.
+
+First dry run on the real export (28 Nov 2026): 8,763 items published (`in_stock_or_ecommerce`), 6,549 with a barcode. About 1,000 (12%) still land in "Others", mostly short brand codes; the owner moves these in the dashboard. Placeholder rows such as `10/-`, `100/-`, `XXXX` are skipped.
+
+The category is set only when an item is first created, so the owner's changes in the dashboard are never overwritten.
+
+## Which items are published (`"include"`)
+
+| Value | Items |
+|---|---|
+| `all` (default) | Every item with a price |
+| `in_stock` | Stock above 0 |
+| `ecommerce` | Marked `IsEcommerce` in TOC |
+| `in_stock_or_ecommerce` (used in the example configs) | Either of the above |
+
+Items left out are hidden in the app ("discontinued") and come back automatically when they qualify again.
+
+## Checking an export before uploading
+
+```bash
+cd sync_agent
+cp config.export.example.json config.json     # path points to toc_items.csv
+python3 sync.py --dry-run --dry-run-csv preview.csv
+```
+
+The dry run never connects to Supabase. It prints items per category and writes every item with its category to `preview.csv` for checking in Excel. Exported CSV files in `sync_agent/` are ignored by git.
+
+

@@ -91,7 +91,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         );
         if (!result.success) {
           // Free up the unpaid order; the cart stays so the customer can retry.
-          await OrderService.cancel(placed.id).catchError((_) {});
+          await OrderService.cancel(placed.id)
+              .catchError((Object e) => logError(e, null, 'cancel unpaid'));
           _toast(result.error ?? 'Payment was not completed');
           return;
         }
@@ -103,8 +104,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             paymentId: result.paymentId!,
             signature: result.signature!,
           );
-        } catch (_) {
+        } catch (e, st) {
           // Payment went through at Razorpay; the webhook will confirm it.
+          logError(e, st, 'verifyPayment');
         }
       }
 
@@ -117,8 +119,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             builder: (_) =>
                 OrderDetailScreen(orderId: placed.id, justPlaced: true)),
       );
-    } catch (e) {
-      _toast(friendlyError(e));
+    } catch (e, st) {
+      _toast(friendlyError(e, stack: st, where: 'placeOrder'));
     } finally {
       if (mounted) setState(() => _placing = false);
     }

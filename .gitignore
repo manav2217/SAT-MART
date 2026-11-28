@@ -32,3 +32,7 @@ apps/owner_dashboard/web/firebase-config.js
 
 # Metadata which have condidential data and keys
 metadata
+
+# Real item exports from Turnover Center (keep the bundled sample)
+sync_agent/*.csv
+!sync_agent/sample_items.csv

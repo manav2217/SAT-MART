@@ -3,7 +3,7 @@
 //         payment_method: "online"|"cod", address_id?: uuid, notes?: string }
 // Creates the order with server-side prices. For online payment it also creates
 // a Razorpay order and returns what the app needs to open Razorpay Checkout.
-import { adminClient, corsHeaders, env, json, razorpayCreateOrder, userClient } from "../_shared/util.ts";
+import { adminClient, corsHeaders, dbError, env, json, razorpayCreateOrder, serverError, userClient } from "../_shared/util.ts";
 
 /** "919999999999" / "9999999999" / "+91 99999 99999" -> "+919999999999" ("" if unknown). */
 function toIndianE164(phone?: string | null): string {
@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
       p_address_id: body.address_id ?? null,
       p_notes: body.notes ?? null,
     });
-    if (error) return json({ error: error.message }, 400);
+    if (error) return dbError("create-order place_order", error);
 
     const order = placed as { id: string; order_no: number; total: number; status: string };
 
@@ -45,8 +45,9 @@ Deno.serve(async (req) => {
       rzp = await razorpayCreateOrder(amountPaise, `SAT-${order.order_no}`, { order_id: order.id });
     } catch (e) {
       // Payment could not start: cancel the order so it doesn't hang around.
+      console.error("[create-order razorpay]", e);
       await adminClient().from("orders").update({ status: "cancelled", payment_status: "failed" }).eq("id", order.id);
-      return json({ error: (e as Error).message }, 502);
+      return json({ error: "Online payment could not be started. Please try again or choose cash on delivery." }, 502);
     }
 
     const { error: payErr } = await adminClient().from("payments").insert({
@@ -56,7 +57,7 @@ Deno.serve(async (req) => {
       amount: order.total,
       status: "created",
     });
-    if (payErr) return json({ error: payErr.message }, 500);
+    if (payErr) return serverError("create-order payments insert", payErr);
 
     return json({
       order,
@@ -74,6 +75,6 @@ Deno.serve(async (req) => {
       },
     });
   } catch (e) {
-    return json({ error: (e as Error).message }, 500);
+    return serverError("create-order", e);
   }
 });

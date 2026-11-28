@@ -1,6 +1,7 @@
 library sat_core;
 
 export 'src/config.dart';
+export 'src/errors.dart';
 export 'src/format.dart';
 export 'src/theme.dart';
 export 'src/pincode.dart';

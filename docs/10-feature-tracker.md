@@ -34,6 +34,8 @@ Status values: **Done** = built and checked; **Partial** = works with limits; **
 | C24 | Home banners | Pending | Table exists, no UI |
 | C25 | iOS build | Pending | See 05-customer-app.md |
 | C26 | Release signing key | Pending | Uses debug key now |
+| C27 | Fixed font size (ignores phone font setting) | Done | Both apps |
+| C28 | Friendly error messages, details only in logs | Done | Razorpay failures too |
 
 ## 10.2 Owner dashboard
 
@@ -50,11 +52,14 @@ Status values: **Done** = built and checked; **Partial** = works with limits; **
 | D9 | Notification bell and browser push | Done | |
 | D10 | Hosted on Cloudflare Pages | Done | |
 | D11 | New branding deployed | Pending | Built locally, not redeployed |
-| D12 | Inner pages in new design | Pending | |
+| D12 | Inner pages in new design | Done | See D19 |
 | D13 | CSV import of items | Pending / Decision | Needed if the manual export route is used |
 | D14 | Custom domain | Pending | Domain not bought |
 | D15 | Refunds from dashboard | Pending | Done manually in Razorpay |
 | D16 | Staff management screen | Pending | Roles set with SQL |
+| D17 | Brand icons (favicon, PWA, Apple touch) | Done | Shows after redeploy |
+| D18 | Item photo upload fix | Done | Upload asked to overwrite, which staff may not do. Also checks type/size |
+| D19 | Inner pages in app design system | Done | Overview, orders, items, categories, sync, settings. Not yet checked signed in |
 
 ## 10.3 Backend
 
@@ -74,9 +79,9 @@ Status values: **Done** = built and checked; **Partial** = works with limits; **
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| S1 | Sync program (CSV and SQL Server) | Done | Not run against real data yet |
+| S1 | Sync program (CSV and SQL Server) | Done | First real sync 28 Nov 2026 from a CSV export: 8,757 items, 481 wrong MRP/stock values repaired |
 | S2 | Item query for TOC (price, MRP, stock, brand) | Done | ProfileId 1317 |
-| S3 | Barcode, group, unit columns | Pending | Run `toc_find_columns.sql` at the shop |
+| S3 | Barcode, category columns | Done | Barcodes from `ItemCmpBar`; categories from TOC category, HSN and item names |
 | S4 | Read-only SQL login on shop PC | Pending | |
 | S5 | Automatic schedule on shop PC | Pending / Decision | Or manual CSV + import |
 
@@ -88,6 +93,7 @@ Status values: **Done** = built and checked; **Partial** = works with limits; **
 | P2 | Real SMS provider for OTP | Pending | Includes DLT registration |
 | P3 | Play Store listing | Pending | |
 | P4 | Privacy policy at a public URL | Pending | Required by Play Store |
-| P5 | Commit current work to git | Pending | Redesign, branding, docs |
+| P5 | Commit current work to git | Done | Commit `bcc4b9b` |
+| P6 | Unit tests (shared, apps, sync agent) | Done | 172 tests; edge functions and SQL not covered |
 
 Full launch list: [11-production-checklist.md](11-production-checklist.md).

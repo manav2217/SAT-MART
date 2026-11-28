@@ -13,6 +13,24 @@ export function json(body: unknown, status = 200): Response {
   });
 }
 
+/** Shown to app users for unexpected failures; details go to the function logs. */
+export const GENERIC_ERROR = "Something went wrong on our side. Please try again.";
+
+/** Logs the real error (Supabase function logs) and answers with a generic message. */
+export function serverError(where: string, e: unknown, status = 500): Response {
+  console.error(`[${where}]`, e);
+  return json({ error: GENERIC_ERROR }, status);
+}
+
+/**
+ * Database errors: messages from our own `raise exception` (code P0001) are
+ * written for customers and pass through; anything else is logged and hidden.
+ */
+export function dbError(where: string, error: { code?: string; message: string }): Response {
+  if (error.code === "P0001") return json({ error: error.message }, 400);
+  return serverError(where, error);
+}
+
 export function env(name: string): string {
   const v = Deno.env.get(name);
   if (!v) throw new Error(`Missing secret ${name}`);

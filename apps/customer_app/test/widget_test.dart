@@ -1,48 +1,149 @@
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import 'package:customer_app/cart.dart';
+import 'package:customer_app/services/payment_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:sat_core/sat_core.dart';
 
 void main() {
   const atta = Item(id: 'a', name: 'Atta', price: 279, mrp: 305, stock: 2);
+  const salt = Item(id: 's', name: 'Salt', price: 27, mrp: 27, stock: 100);
 
-  test('cart respects stock and totals', () {
-    final cart = Cart();
-    expect(cart.add(atta), isTrue);
-    expect(cart.add(atta), isTrue);
-    expect(cart.add(atta), isFalse, reason: 'only 2 in stock');
-    expect(cart.count, 2);
-    expect(cart.subtotal, 558);
-    expect(cart.savings, 52);
-    cart.remove(atta);
-    expect(cart.toOrderPayload(), [
-      {'item_id': 'a', 'qty': 1}
-    ]);
+  group('Cart', () {
+    test('respects stock and totals', () {
+      final cart = Cart();
+      expect(cart.add(atta), isTrue);
+      expect(cart.add(atta), isTrue);
+      expect(cart.add(atta), isFalse, reason: 'only 2 in stock');
+      expect(cart.count, 2);
+      expect(cart.subtotal, 558);
+      expect(cart.savings, 52);
+      cart.remove(atta);
+      expect(cart.toOrderPayload(), [
+        {'item_id': 'a', 'qty': 1}
+      ]);
+    });
+
+    test('empty cart', () {
+      final cart = Cart();
+      expect(cart.isEmpty, isTrue);
+      expect(cart.count, 0);
+      expect(cart.subtotal, 0);
+      expect(cart.savings, 0);
+      expect(cart.toOrderPayload(), isEmpty);
+      expect(cart.qtyOf('a'), 0);
+    });
+
+    test('out-of-stock item cannot be added', () {
+      final cart = Cart();
+      expect(cart.add(const Item(id: 'x', name: 'x', price: 10, stock: 0)),
+          isFalse);
+      expect(cart.isEmpty, isTrue);
+    });
+
+    test('fractional stock: 1.5 kg allows only 1 unit', () {
+      final cart = Cart();
+      const loose = Item(id: 'l', name: 'Loose dal', price: 120, stock: 1.5);
+      expect(cart.add(loose), isTrue);
+      expect(cart.add(loose), isFalse);
+    });
+
+    test('removing an item not in the cart does nothing', () {
+      final cart = Cart();
+      var notified = 0;
+      cart.addListener(() => notified++);
+      cart.remove(atta);
+      expect(notified, 0);
+      expect(cart.isEmpty, isTrue);
+    });
+
+    test('removing the last unit removes the line', () {
+      final cart = Cart()..add(atta);
+      cart.remove(atta);
+      expect(cart.isEmpty, isTrue);
+      expect(cart.lines, isEmpty);
+    });
+
+    test('no savings when price equals or is above MRP', () {
+      final cart = Cart()
+        ..add(salt)
+        ..add(const Item(id: 'p', name: 'p', price: 50, mrp: 40, stock: 5));
+      expect(cart.savings, 0);
+      expect(cart.subtotal, 77);
+    });
+
+    test('multiple items', () {
+      final cart = Cart()
+        ..add(atta)
+        ..add(salt)
+        ..add(salt);
+      expect(cart.count, 3);
+      expect(cart.lines, hasLength(2));
+      expect(cart.qtyOf('s'), 2);
+      expect(cart.subtotal, 279 + 54);
+    });
+
+    test('paise totals', () {
+      final cart = Cart();
+      const biscuit = Item(id: 'b', name: 'b', price: 9.5, mrp: 10, stock: 10);
+      for (var i = 0; i < 3; i++) {
+        cart.add(biscuit);
+      }
+      expect(cart.subtotal, closeTo(28.5, 1e-9));
+      expect(cart.savings, closeTo(1.5, 1e-9));
+    });
+
+    test('clear empties and notifies', () {
+      final cart = Cart()..add(atta);
+      var notified = 0;
+      cart.addListener(() => notified++);
+      cart.clear();
+      expect(cart.isEmpty, isTrue);
+      expect(notified, 1);
+    });
+
+    test('listeners are notified on add and remove', () {
+      final cart = Cart();
+      var notified = 0;
+      cart.addListener(() => notified++);
+      cart.add(atta);
+      cart.remove(atta);
+      expect(notified, 2);
+    });
+
+    test('failed add does not notify', () {
+      final cart = Cart()
+        ..add(atta)
+        ..add(atta);
+      var notified = 0;
+      cart.addListener(() => notified++);
+      cart.add(atta);
+      expect(notified, 0);
+    });
   });
 
-  test('pincode response parsing', () {
-    const body = '[{"Status":"Success","PostOffice":['
-        '{"Name":"Manekbag","District":"Ahmedabad","State":"Gujarat"},'
-        '{"Name":"Azad Society","District":"Ahmedabad","State":"Gujarat"},'
-        '{"Name":"Manekbag","District":"Ahmedabad","State":"Gujarat"}]}]';
-    final info = PincodeLookup.parse('380015', body)!;
-    expect(info.city, 'Ahmedabad');
-    expect(info.state, 'Gujarat');
-    expect(info.areas, ['Azad Society', 'Manekbag']);
-    expect(PincodeLookup.parse('999999', '[{"Status":"Error","PostOffice":null}]'), isNull);
-    expect(PincodeLookup.isValid('380015'), isTrue);
-    expect(PincodeLookup.isValid('012345'), isFalse);
-  });
+  group('payment failure messages', () {
+    test('cancelled by customer', () {
+      expect(paymentFailureMessage(Razorpay.PAYMENT_CANCELLED),
+          contains('cancelled'));
+    });
 
-  test('friendly error messages', () {
-    final dns = Exception("ClientException with SocketException: Failed host lookup: 'x.supabase.co'");
-    expect(isNetworkError(dns), isTrue);
-    expect(friendlyError(dns), offlineMessage);
-    expect(friendlyError(const AuthException(
-            'Error sending confirmation OTP to provider: auth account AC000 does not exist')),
-        contains("couldn't send an OTP"));
-    expect(friendlyError(const AuthException('Token has expired or is invalid')), contains('OTP is incorrect'));
-    expect(friendlyError(const AuthException('Invalid login credentials')), 'Invalid login credentials');
-    expect(isNetworkError(const AuthException('Invalid login credentials')), isFalse);
+    test('network error', () {
+      expect(paymentFailureMessage(Razorpay.NETWORK_ERROR), offlineMessage);
+    });
+
+    test('anything else is friendly and never technical', () {
+      for (final code in [
+        Razorpay.INVALID_OPTIONS,
+        Razorpay.TLS_ERROR,
+        Razorpay.INCOMPATIBLE_PLUGIN,
+        Razorpay.UNKNOWN_ERROR,
+        null,
+        999
+      ]) {
+        final m = paymentFailureMessage(code);
+        expect(m, contains('not completed'), reason: '$code');
+        expect(m, isNot(contains('{')));
+      }
+    });
   });
 }

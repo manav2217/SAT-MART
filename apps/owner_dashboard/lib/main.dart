@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sat_core/sat_core.dart';
 
 import 'screens/login_screen.dart';
+import 'theme.dart';
 import 'screens/shell.dart';
 
 Future<void> main() async {
@@ -18,7 +19,8 @@ class OwnerDashboard extends StatelessWidget {
     return MaterialApp(
       title: '${AppConfig.storeName} Dashboard',
       debugShowCheckedModeBanner: false,
-      theme: satTheme(),
+      theme: satDashboardTheme(),
+      builder: satFixedTextScale,
       home: const AuthGate(),
     );
   }

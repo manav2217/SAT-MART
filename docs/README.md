@@ -33,7 +33,8 @@ This folder describes everything built so far for SAT MART, what is still pendin
 | Push notifications (Firebase) | Working for phone and dashboard. |
 | Turnover Center sync | **Not running yet.** Item export works; barcode, group and unit columns still need mapping. |
 | SMS login (OTP) | Only a test phone number works. Real SMS provider not set up. |
-| Uncommitted work | The UI redesign, branding and these docs are not committed to git yet. |
+| Owner dashboard design | Inner pages restyled to the app's design system (not yet redeployed). |
+| Tests | 172 unit tests across `sat_core`, both apps and the sync agent. |
 
 See [10-feature-tracker.md](10-feature-tracker.md) for the full list.
 

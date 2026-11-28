@@ -76,6 +76,12 @@ class SatText {
       color: SatColors.evergreen);
 }
 
+/// Use as `MaterialApp.builder`. Keeps text at the designed size when the
+/// phone's (or browser's) font-size setting is changed, so layouts don't
+/// overflow or wrap.
+Widget satFixedTextScale(BuildContext context, Widget? child) =>
+    MediaQuery.withNoTextScaling(child: child ?? const SizedBox.shrink());
+
 TextTheme _textTheme(TextTheme base, Color ink) {
   TextStyle d(TextStyle? s, double size, FontWeight w) =>
       (s ?? const TextStyle()).copyWith(

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:razorpay_flutter/razorpay_flutter.dart';
+import 'package:sat_core/sat_core.dart';
 
 class PaymentResult {
   final bool success;
@@ -17,6 +18,19 @@ class PaymentResult {
         paymentId = null,
         orderId = null,
         signature = null;
+}
+
+/// Friendly text for a failed Razorpay payment. The raw Razorpay message is
+/// technical (sometimes JSON), so it only goes to the logs.
+String paymentFailureMessage(int? code) {
+  switch (code) {
+    case Razorpay.PAYMENT_CANCELLED:
+      return 'Payment cancelled. Your cart is still saved.';
+    case Razorpay.NETWORK_ERROR:
+      return offlineMessage;
+    default:
+      return 'Payment was not completed. Please try again or choose another payment method.';
+  }
 }
 
 /// Opens Razorpay Checkout (UPI, cards, netbanking, wallets) and waits for the result.
@@ -38,11 +52,13 @@ class PaymentService {
       finish(PaymentResult.ok(r.paymentId, r.orderId, r.signature));
     });
     rzp.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse r) {
-      finish(PaymentResult.failed(r.message ?? 'Payment was not completed'));
+      logError('Razorpay payment error code=${r.code} message=${r.message}',
+          null, 'PaymentService.pay');
+      finish(PaymentResult.failed(paymentFailureMessage(r.code)));
     });
     rzp.on(Razorpay.EVENT_EXTERNAL_WALLET, (ExternalWalletResponse r) {
       finish(PaymentResult.failed(
-          '${r.walletName ?? 'Wallet'} payments are not supported'));
+          'This wallet is not supported. Please pay with UPI or card.'));
     });
 
     final prefill =
@@ -55,7 +71,7 @@ class PaymentService {
       'name': storeName,
       'description': description,
       'prefill': prefill,
-      'theme': {'color': '#1B8E3E'},
+      'theme': {'color': '#064E3B'},
     });
     return completer.future;
   }

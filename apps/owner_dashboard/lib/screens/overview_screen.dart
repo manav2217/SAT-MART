@@ -19,141 +19,229 @@ class _OverviewScreenState extends State<OverviewScreen> {
     return Map<String, dynamic>.from(res as Map);
   }
 
+  void _retry() => setState(() => _future = _load());
+
+  static String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     return FutureBuilder<Map<String, dynamic>>(
       future: _future,
       builder: (context, snap) {
         if (snap.hasError) {
-          return Center(child: Text(friendlyError(snap.error!)));
+          return ErrorState(
+              error: snap.error!, onRetry: _retry, where: 'overview stats');
         }
-        if (!snap.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
+        if (!snap.hasData) return loadingView;
         final s = snap.data!;
         final days = (s['last_7_days'] as List? ?? []).cast<Map>();
         final top = (s['top_items'] as List? ?? []).cast<Map>();
         final lastSync = s['last_sync'] as Map?;
+        final newOrders = (s['new_orders'] as num?)?.toInt() ?? 0;
+        final lowStock = (s['low_stock'] as num?)?.toInt() ?? 0;
 
         return RefreshIndicator(
           onRefresh: () async {
-            setState(() => _future = _load());
+            _retry();
             await _future;
           },
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(24),
             children: [
+              Text(_greeting(),
+                  style: const TextStyle(
+                      fontFamily: SatFonts.display,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: SatColors.evergreen)),
+              const SizedBox(height: 4),
+              Text(
+                  newOrders == 0
+                      ? 'No new orders waiting. Here is how the store is doing.'
+                      : '$newOrders new ${newOrders == 1 ? 'order is' : 'orders are'} waiting to be confirmed.',
+                  style: const TextStyle(color: SatColors.muted, fontSize: 15)),
+              const SizedBox(height: 20),
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
                 children: [
                   StatCard(
                     label: 'New orders',
-                    value: '${s['new_orders']}',
+                    value: '$newOrders',
                     icon: Icons.notifications_active_outlined,
-                    color: Colors.orange.shade800,
+                    color: const Color(0xFFB45309),
+                    highlight: newOrders > 0,
                     onTap: widget.onOpenOrders,
                   ),
                   StatCard(
                     label: 'Open orders',
-                    value: '${s['open_orders']}',
+                    value: '${s['open_orders'] ?? 0}',
                     icon: Icons.local_shipping_outlined,
                     onTap: widget.onOpenOrders,
                   ),
                   StatCard(
                       label: "Today's orders",
-                      value: '${s['today_orders']}',
-                      icon: Icons.receipt_outlined),
+                      value: '${s['today_orders'] ?? 0}',
+                      icon: Icons.receipt_long_outlined),
                   StatCard(
                       label: "Today's sales",
                       value: rupees(toDouble(s['today_revenue'])),
                       icon: Icons.currency_rupee),
                   StatCard(
-                    label: 'Low stock (≤ 5)',
-                    value: '${s['low_stock']}',
-                    icon: Icons.warning_amber_outlined,
-                    color: Theme.of(context).colorScheme.error,
+                    label: 'Low stock (5 or less)',
+                    value: '$lowStock',
+                    icon: Icons.warning_amber_rounded,
+                    color: lowStock > 0 ? const Color(0xFFB91C1C) : null,
                   ),
                   StatCard(
                       label: 'Items in app',
-                      value: '${s['total_items']}',
+                      value: '${s['total_items'] ?? 0}',
                       icon: Icons.inventory_2_outlined),
                   StatCard(
                       label: 'Customers',
-                      value: '${s['customers']}',
+                      value: '${s['customers'] ?? 0}',
                       icon: Icons.people_outline),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Wrap(
                 spacing: 16,
                 runSpacing: 16,
                 children: [
                   SizedBox(
-                    width: 520,
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Sales · last 7 days', style: t.titleMedium),
-                            const SizedBox(height: 16),
-                            _SalesBars(days),
-                          ],
-                        ),
-                      ),
+                    width: 560,
+                    child: SectionCard(
+                      title: 'Sales · last 7 days',
+                      child: _SalesBars(days),
                     ),
                   ),
                   SizedBox(
                     width: 420,
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Top items · 30 days', style: t.titleMedium),
-                            const SizedBox(height: 8),
-                            if (top.isEmpty) const Text('No sales yet'),
-                            for (final i in top)
-                              ListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                title: Text('${i['name']}'),
-                                subtitle: Text(
-                                    'Qty ${formatQty(toDouble(i['qty']))}'),
-                                trailing: Text(rupees(toDouble(i['revenue']))),
-                              ),
-                          ],
-                        ),
-                      ),
+                    child: SectionCard(
+                      title: 'Top items · 30 days',
+                      child: top.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 24),
+                              child: Text('No sales yet',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: SatColors.muted)),
+                            )
+                          : Column(
+                              children: [
+                                for (var n = 0; n < top.length; n++)
+                                  _TopItemRow(rank: n + 1, row: top[n]),
+                              ],
+                            ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              Card(
-                child: ListTile(
-                  leading: Icon(
-                    lastSync == null
-                        ? Icons.sync_disabled
-                        : lastSync['status'] == 'error'
-                            ? Icons.sync_problem
-                            : Icons.cloud_done_outlined,
-                  ),
-                  title: const Text('Turnover Center sync'),
-                  subtitle: Text(lastSync == null
-                      ? 'Not connected yet'
-                      : 'Last run ${formatDateTime(toDate(lastSync['started_at'])!)} · ${lastSync['status']} · '
-                          '${lastSync['items_upserted']} items'),
-                ),
-              ),
+              _SyncCard(lastSync),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _TopItemRow extends StatelessWidget {
+  final int rank;
+  final Map row;
+  const _TopItemRow({required this.rank, required this.row});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+                color: SatColors.mint, shape: BoxShape.circle),
+            child: Text('$rank',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: SatColors.evergreen)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${row['name']}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text('Qty ${formatQty(toDouble(row['qty']))}',
+                    style:
+                        const TextStyle(fontSize: 12, color: SatColors.muted)),
+              ],
+            ),
+          ),
+          Text(rupees(toDouble(row['revenue'])),
+              style: SatText.price.copyWith(fontSize: 16)),
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncCard extends StatelessWidget {
+  final Map? lastSync;
+  const _SyncCard(this.lastSync);
+
+  @override
+  Widget build(BuildContext context) {
+    final run = lastSync;
+    final started = run == null ? null : toDate(run['started_at']);
+    final status = run?['status'];
+    final (icon, pill) = switch (status) {
+      null => (Icons.sync_disabled, const Pill.muted('Not connected')),
+      'ok' => (Icons.cloud_done_outlined, const Pill.ok('Working')),
+      'error' => (Icons.sync_problem, const Pill.bad('Last sync failed')),
+      _ => (Icons.sync, const Pill.warn('Running')),
+    };
+    return SectionCard(
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+                color: SatColors.mint, borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: SatColors.evergreen),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Turnover Center sync', style: sectionTitleStyle),
+                const SizedBox(height: 2),
+                Text(
+                  run == null
+                      ? 'Items, prices and stock will update here once the sync agent runs on the shop PC.'
+                      : 'Last run ${started == null ? '' : formatDateTime(started)} · ${run['items_upserted'] ?? 0} items',
+                  style: const TextStyle(color: SatColors.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          pill,
+        ],
+      ),
     );
   }
 }
@@ -164,40 +252,64 @@ class _SalesBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final maxRev = days.fold<double>(
         0, (m, d) => toDouble(d['revenue']) > m ? toDouble(d['revenue']) : m);
+    if (days.isEmpty) {
+      return const SizedBox(
+          height: 180,
+          child: Center(
+              child: Text('No sales yet',
+                  style: TextStyle(color: SatColors.muted))));
+    }
     return SizedBox(
-      height: 180,
+      height: 190,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          for (final d in days)
+          for (var i = 0; i < days.length; i++)
             Expanded(
               child: Tooltip(
                 message:
-                    '${d['orders']} orders · ${rupees(toDouble(d['revenue']))}',
+                    '${days[i]['orders']} orders · ${rupees(toDouble(days[i]['revenue']))}',
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Text(rupees(toDouble(d['revenue'])),
-                          style: const TextStyle(fontSize: 10)),
+                      FittedBox(
+                        child: Text(rupees(toDouble(days[i]['revenue'])),
+                            style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: SatColors.muted)),
+                      ),
                       const SizedBox(height: 4),
                       Container(
                         height: maxRev == 0
-                            ? 2
-                            : 2 + 120 * toDouble(d['revenue']) / maxRev,
+                            ? 3
+                            : 3 + 120 * toDouble(days[i]['revenue']) / maxRev,
                         decoration: BoxDecoration(
-                          color: scheme.primary,
+                          // Today in brand evergreen, earlier days lighter.
+                          color: i == days.length - 1
+                              ? SatColors.evergreen
+                              : SatColors.teal.withValues(alpha: 0.35),
                           borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4)),
+                              top: Radius.circular(8)),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(formatShortDate(toDate(d['day'])!),
-                          style: const TextStyle(fontSize: 11)),
+                      const SizedBox(height: 8),
+                      Text(
+                          toDate(days[i]['day']) == null
+                              ? ''
+                              : formatShortDate(toDate(days[i]['day'])!),
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: i == days.length - 1
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: i == days.length - 1
+                                  ? SatColors.evergreen
+                                  : SatColors.muted)),
                     ],
                   ),
                 ),

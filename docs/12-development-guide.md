@@ -24,9 +24,26 @@ flutter test
 cd apps/owner_dashboard
 flutter run -d chrome --dart-define-from-file=../../config/env.json
 
+# Shared package tests
+cd packages/sat_core && flutter test
+
+# Sync agent tests (no network or TOC needed)
+cd sync_agent && python3 -m unittest discover -s tests -v
+
 # Format (both apps)
 dart format lib
 ```
+
+### Unit tests
+
+| Where | What is covered |
+|---|---|
+| `packages/sat_core/test/` | Error messages (every Supabase error type), formatting, all models, pincode lookup (cache, timeouts, bad responses), fixed font size |
+| `apps/customer_app/test/` | Cart edge cases (stock limits, fractional stock, paise), Razorpay failure messages |
+| `apps/owner_dashboard/test/` | Photo checks (type, size, HEIC, empty files) and upload paths, order parsing |
+| `sync_agent/tests/` | CSV parsing, number cleaning, SQL placeholders (and injection guards), price/duplicate rules, what a sync sends and never sends, failure recording |
+
+Not covered yet: edge functions (needs Deno), SQL functions such as `place_order` (needs pgTAP or a test database), and screen/integration tests.
 
 ## 12.3 Rules learned the hard way
 
@@ -59,7 +76,12 @@ The preview copy needs an absolute path to `packages/sat_core` in its `pubspec.y
 
 - Shared models, queries and theme go in `packages/sat_core`, not in an app.
 - Colors and fonts come from `SatColors`, `SatFonts`, `SatText` in `theme.dart`. Do not hard-code new brand colors.
-- User-facing errors go through `friendlyError()` (in `sat_core/config.dart`); network errors show the offline views.
+- User-facing errors go through `friendlyError()` (in `sat_core/errors.dart`). It writes the full technical details (error codes, table names, HTTP status) to the logs with a `[SAT ERROR]` prefix and returns a short plain-language message. Never put `e.toString()` or `e.message` on screen.
+- Messages written for users in Dart: throw `UserFacingException('...')`. In SQL: `raise exception '...'` (code P0001); only these pass through to the screen.
+- Edge functions: use `dbError()` / `serverError()` from `_shared/util.ts`. 5xx answers are always the generic message; the real error goes to the function logs.
+- Errors that are caught and ignored must still be logged with `logError(e, stack, 'where')`.
+- Text does not grow with the phone's font-size setting (`satFixedTextScale` in both `MaterialApp`s).
+- Dashboard screens use `satDashboardTheme()` (`lib/theme.dart`) and the shared widgets in `lib/widgets/common.dart` (`SectionCard`, `StatCard`, `Pill`, `StatusChip`, `EmptyState`, `ErrorState`).
 - Prices shown in the app are for display only. The server (`place_order`) is the source of truth.
 - Redesigned screen files start with a short comment naming the Stitch design they follow (for example `Stitch "6. Cart"`).
 
@@ -67,11 +89,13 @@ The preview copy needs an absolute path to `packages/sat_core` in its `pubspec.y
 
 | Issue | Where | Note |
 |---|---|---|
-| Barcode, group, unit empty in TOC export | `sync_agent/toc/*.sql` | Waiting for `toc_find_columns.sql` results |
+| TOC columns not yet checked against real data | `sync_agent/toc/*.sql` | Waiting for the TOC data dump |
 | Store phone and address empty | `store_settings` (live) | Owner fills in dashboard Settings |
 | Release APK signed with debug key | `android/app/build.gradle.kts` | Fix before Play Store |
 | Cart not saved after app close | `lib/cart.dart` | Planned improvement |
-| Live dashboard has old branding | Cloudflare Pages | Redeploy |
+| Live dashboard has old branding and icons | Cloudflare Pages | Redeploy |
+| Edge function error changes not deployed | `supabase/functions` | Deploy `create-order` and `verify-payment` |
+| Phone logs are only visible with a cable (`adb logcat`) | customer app | Add a crash reporter (e.g. Firebase Crashlytics) through `errorLogSink` |
 | Firebase token APIs deprecated | `push_service.dart`, `push.dart` | Still work |
 | Test orders in database | Supabase | Clean before launch |
 | Terms/Privacy are drafts | `legal_screen.dart` | Owner approval needed |

@@ -6,6 +6,7 @@ import 'package:sat_core/sat_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../widgets/common.dart';
+import '../image_upload.dart';
 
 enum _ItemFilter { all, lowStock, outOfStock, hidden, featured, noImage }
 
@@ -113,11 +114,10 @@ class _ItemsScreenState extends State<ItemsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           child: Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -185,88 +185,123 @@ class _ItemsScreenState extends State<ItemsScreen> {
             ],
           ),
         ),
-        const Divider(height: 1),
-        Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (n) {
-              if (n.metrics.pixels > n.metrics.maxScrollExtent - 300) {
-                _loadMore();
-              }
-              return false;
-            },
-            child: ListView.separated(
-              itemCount: _items.length + (_hasMore || _loading ? 1 : 0),
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (_, i) {
-                if (i >= _items.length) {
-                  return const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: CircularProgressIndicator()));
+        const Divider(height: 1, color: SatColors.line),
+        if (_items.isEmpty && !_loading && !_hasMore)
+          Expanded(
+            child: EmptyState(
+              icon: Icons.inventory_2_outlined,
+              title: 'No items found',
+              message: _search.isNotEmpty ||
+                      _filter != _ItemFilter.all ||
+                      _categoryId != null
+                  ? 'Try a different search or filter.'
+                  : 'Items appear here after the first Turnover Center sync, or add one yourself.',
+            ),
+          )
+        else
+          Expanded(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.metrics.pixels > n.metrics.maxScrollExtent - 300) {
+                  _loadMore();
                 }
-                final it = _items[i];
-                final hidden = !it.isActive || it.discontinued;
-                return ListTile(
-                  onTap: () => _edit(it),
-                  leading: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: it.imageUrl == null
-                        ? Container(
-                            width: 44,
-                            height: 44,
-                            color: scheme.surfaceContainerHighest,
-                            child: const Icon(Icons.image_outlined))
-                        : Image.network(it.imageUrl!,
-                            width: 44, height: 44, fit: BoxFit.cover),
-                  ),
-                  title: Text(it.name,
-                      style: TextStyle(color: hidden ? scheme.outline : null)),
-                  subtitle: Text([
-                    if (it.externalId != null) it.externalId!,
-                    if (it.categoryName != null) it.categoryName!,
-                    if (it.unit != null) it.unit!,
-                    if (it.discontinued) 'Removed in Turnover Center',
-                  ].join(' · ')),
-                  trailing: Wrap(
-                    spacing: 16,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(rupees(it.price),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold)),
-                          Text('Stock ${formatQty(it.stock)}',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  color: it.stock <= 5 ? scheme.error : null)),
-                        ],
-                      ),
-                      Tooltip(
-                        message: 'Show in offers',
-                        child: IconButton(
-                          icon: Icon(
-                              it.isFeatured ? Icons.star : Icons.star_border,
-                              color: Colors.amber.shade700),
-                          onPressed: () =>
-                              _toggle(it, 'is_featured', !it.isFeatured),
-                        ),
-                      ),
-                      Tooltip(
-                        message:
-                            it.isActive ? 'Visible in app' : 'Hidden from app',
-                        child: Switch(
-                            value: it.isActive,
-                            onChanged: (v) => _toggle(it, 'is_active', v)),
-                      ),
-                    ],
-                  ),
-                );
+                return false;
               },
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                itemCount: _items.length + (_hasMore || _loading ? 1 : 0),
+                separatorBuilder: (_, __) =>
+                    const Divider(height: 1, indent: 84, color: SatColors.line),
+                itemBuilder: (_, i) {
+                  if (i >= _items.length) {
+                    return const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Center(child: CircularProgressIndicator()));
+                  }
+                  final it = _items[i];
+                  final hidden = !it.isActive || it.discontinued;
+                  return ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    onTap: () => _edit(it),
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: it.imageUrl == null
+                          ? Container(
+                              width: 52,
+                              height: 52,
+                              color: SatColors.mint,
+                              child: const Icon(Icons.add_a_photo_outlined,
+                                  color: SatColors.teal, size: 22))
+                          : Image.network(it.imageUrl!,
+                              width: 52,
+                              height: 52,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                  width: 52,
+                                  height: 52,
+                                  color: SatColors.mint,
+                                  child: const Icon(Icons.broken_image_outlined,
+                                      color: SatColors.muted))),
+                    ),
+                    title: Text(it.name,
+                        style:
+                            TextStyle(color: hidden ? SatColors.faint : null)),
+                    subtitle: Text([
+                      if (it.externalId != null) it.externalId!,
+                      if (it.categoryName != null) it.categoryName!,
+                      if (it.unit != null) it.unit!,
+                      if (it.discontinued) 'Removed in Turnover Center',
+                    ].join(' · ')),
+                    trailing: Wrap(
+                      spacing: 16,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(rupees(it.price),
+                                style: SatText.price.copyWith(fontSize: 17)),
+                            const SizedBox(height: 4),
+                            it.stock <= 0
+                                ? const Pill.bad('Out of stock')
+                                : it.stock <= 5
+                                    ? Pill.warn(
+                                        'Only ${formatQty(it.stock)} left')
+                                    : Text('Stock ${formatQty(it.stock)}',
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: SatColors.muted)),
+                          ],
+                        ),
+                        Tooltip(
+                          message: 'Show in offers',
+                          child: IconButton(
+                            icon: Icon(
+                                it.isFeatured ? Icons.star : Icons.star_border,
+                                color: it.isFeatured
+                                    ? SatColors.turmeric
+                                    : SatColors.faint),
+                            onPressed: () =>
+                                _toggle(it, 'is_featured', !it.isFeatured),
+                          ),
+                        ),
+                        Tooltip(
+                          message: it.isActive
+                              ? 'Visible in app'
+                              : 'Hidden from app',
+                          child: Switch(
+                              value: it.isActive,
+                              onChanged: (v) => _toggle(it, 'is_active', v)),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -309,18 +344,34 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
     final res = await FilePicker.platform
         .pickFiles(type: FileType.image, withData: true);
     final file = res?.files.single;
-    if (file == null || file.bytes == null) return;
+    if (file == null) return;
+    final bytes = file.bytes;
+    if (bytes == null) {
+      if (mounted) {
+        showError(
+            context,
+            const ImageCheckException(
+                'Could not read this photo. Please try another one.'));
+      }
+      return;
+    }
+    final String contentType;
+    try {
+      contentType =
+          checkItemImage(fileName: file.name, sizeBytes: bytes.length);
+    } on ImageCheckException catch (e) {
+      if (mounted) showError(context, e);
+      return;
+    }
     setState(() => _uploading = true);
     try {
-      final ext = (file.extension ?? 'jpg').toLowerCase();
-      final path =
-          'items/${DateTime.now().millisecondsSinceEpoch}-${file.name.hashCode.abs()}.$ext';
+      final path = itemImagePath(file.name, DateTime.now());
+      // upsert must stay false: overwriting needs extra storage permissions
+      // that staff don't have, and every path is new anyway.
       await supa.storage.from('product-images').uploadBinary(
             path,
-            file.bytes!,
-            fileOptions: FileOptions(
-                contentType: 'image/${ext == 'jpg' ? 'jpeg' : ext}',
-                upsert: true),
+            bytes,
+            fileOptions: FileOptions(contentType: contentType),
           );
       setState(() =>
           _imageUrl = supa.storage.from('product-images').getPublicUrl(path));
@@ -386,8 +437,9 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                     padding: const EdgeInsets.all(10),
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                      color: SatColors.mint,
+                      border: Border.all(color: SatColors.mintBorder),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                         'Synced from Turnover Center (${widget.item!.externalId}). '
@@ -402,10 +454,9 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                         width: 110,
                         height: 110,
                         decoration: BoxDecoration(
-                          border: Border.all(
-                              color:
-                                  Theme.of(context).colorScheme.outlineVariant),
-                          borderRadius: BorderRadius.circular(8),
+                          color: _imageUrl == null ? SatColors.mint : null,
+                          border: Border.all(color: SatColors.mintBorder),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: _uploading
@@ -414,8 +465,17 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                                 ? const Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(Icons.add_a_photo_outlined),
-                                      Text('Add photo')
+                                      Icon(Icons.add_a_photo_outlined,
+                                          color: SatColors.teal),
+                                      SizedBox(height: 4),
+                                      Text('Add photo',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: SatColors.teal)),
+                                      Text('JPG/PNG, max 5 MB',
+                                          style: TextStyle(
+                                              fontSize: 10,
+                                              color: SatColors.muted)),
                                     ],
                                   )
                                 : Image.network(_imageUrl!, fit: BoxFit.cover),

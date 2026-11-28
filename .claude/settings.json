@@ -4,7 +4,13 @@
       "Read(.env*)",
       "Read(*.key)",
       "Read(secrets/**)",
-      "Read(metadata)"
+      "Read(./metadata)",
+      "Read(./metadata/**)",
+      "Edit(./metadata/**)",
+      "Read(**/*.bak)",
+      "Read(**/*.BAK)",
+      "Bash(docker exec toc-sql:*)",
+      "Bash(docker cp toc-sql:*)"
     ]
   }
 }

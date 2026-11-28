@@ -70,7 +70,9 @@ class _DashboardShellState extends State<DashboardShell> {
         .listen((all) {
           final count = all.where((r) => r['status'] == 'placed').length;
           if (mounted) setState(() => _newOrders = count);
-        }, onError: (_) {}); // offline / realtime unavailable: keep the last count
+        },
+            onError: (Object e) => logError(e, null,
+                'orders badge stream')); // offline: keep the last count
 
     // In-page bar for new notifications. Uses the notification list (written at
     // commit with the final total), not the raw order row, which is created
@@ -102,7 +104,7 @@ class _DashboardShellState extends State<DashboardShell> {
                     label: 'View',
                     onPressed: () => _push.onOpenOrder?.call(orderId)),
           ));
-        }, onError: (_) {});
+        }, onError: (Object e) => logError(e, null, 'notifications stream'));
   }
 
   @override
@@ -133,10 +135,22 @@ class _DashboardShellState extends State<DashboardShell> {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 900;
-    final title = Text('${AppConfig.storeName} · ${_sections[_index].$2}');
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 900;
+    final extended = width >= 1200;
+    final title = Text(_sections[_index].$2);
+    final who = widget.profile.fullName ?? widget.profile.email ?? '';
     final account = PopupMenuButton<String>(
-      icon: const Icon(Icons.account_circle_outlined),
+      tooltip: 'Account',
+      icon: CircleAvatar(
+        radius: 16,
+        backgroundColor: SatColors.mint,
+        child: Text(
+          who.isEmpty ? '?' : who.characters.first.toUpperCase(),
+          style: const TextStyle(
+              fontWeight: FontWeight.w700, color: SatColors.evergreen),
+        ),
+      ),
       itemBuilder: (_) => [
         PopupMenuItem(
             enabled: false,
@@ -162,7 +176,13 @@ class _DashboardShellState extends State<DashboardShell> {
             Navigator.pop(context);
           },
           children: [
-            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 24, 28, 16),
+              child: Image.asset(SatBrand.wordmarkHorizontal,
+                  height: 36,
+                  alignment: Alignment.centerLeft,
+                  semanticLabel: AppConfig.storeName),
+            ),
             for (var i = 0; i < _sections.length; i++)
               NavigationDrawerDestination(
                   icon: _icon(i), label: Text(_sections[i].$2)),
@@ -176,13 +196,19 @@ class _DashboardShellState extends State<DashboardShell> {
       body: Row(
         children: [
           NavigationRail(
-            extended: MediaQuery.sizeOf(context).width >= 1200,
+            extended: extended,
+            minExtendedWidth: 220,
             selectedIndex: _index,
             onDestinationSelected: (i) => setState(() => _index = i),
             leading: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Image.asset(SatBrand.logoMark,
-                  width: 44, height: 44, semanticLabel: AppConfig.storeName),
+              padding: const EdgeInsets.fromLTRB(8, 20, 8, 20),
+              child: extended
+                  ? Image.asset(SatBrand.wordmarkHorizontal,
+                      height: 40, semanticLabel: AppConfig.storeName)
+                  : Image.asset(SatBrand.logoMark,
+                      width: 44,
+                      height: 44,
+                      semanticLabel: AppConfig.storeName),
             ),
             destinations: [
               for (var i = 0; i < _sections.length; i++)
@@ -190,7 +216,7 @@ class _DashboardShellState extends State<DashboardShell> {
                     icon: _icon(i), label: Text(_sections[i].$2)),
             ],
           ),
-          const VerticalDivider(width: 1),
+          const VerticalDivider(width: 1, color: SatColors.line),
           Expanded(
             child: Scaffold(
               appBar: AppBar(title: title, actions: [

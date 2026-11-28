@@ -54,7 +54,7 @@ class _NotificationsButtonState extends State<NotificationsButton> {
             setState(
                 () => _items = rows.map(StaffNotification.fromJson).toList());
           }
-        }, onError: (_) {});
+        }, onError: (Object e) => logError(e, null, 'notifications'));
   }
 
   @override
@@ -70,7 +70,9 @@ class _NotificationsButtonState extends State<NotificationsButton> {
       await supa.from('staff_notifications').update({
         'read_at': DateTime.now().toUtc().toIso8601String()
       }).inFilter('id', list);
-    } catch (_) {}
+    } catch (e) {
+      logError(e, null, 'mark notifications read');
+    }
   }
 
   void _open() {
@@ -141,7 +143,7 @@ class _NotificationsPanelState extends State<_NotificationsPanel> {
         .limit(1)
         .listen((_) {
           if (mounted) setState(() {});
-        }, onError: (_) {});
+        }, onError: (Object e) => logError(e, null, 'notifications'));
     _push.addListener(_refresh);
   }
 

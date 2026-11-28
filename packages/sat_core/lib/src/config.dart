@@ -47,27 +47,3 @@ bool isNetworkError(Object e) {
       s.contains('Failed to fetch') || // web
       (e is AuthRetryableFetchException);
 }
-
-/// Turns errors into a short, customer-friendly message for the UI.
-String friendlyError(Object e) {
-  if (isNetworkError(e)) return offlineMessage;
-  if (e is PostgrestException) return e.message;
-  if (e is AuthException) {
-    final m = e.message;
-    // SMS provider failures (e.g. Twilio) are not the customer's fault.
-    if (m.contains('sending') && m.contains('OTP')) {
-      return "We couldn't send an OTP to this number right now. Please try again later.";
-    }
-    if (m.toLowerCase().contains('token has expired or is invalid')) {
-      return 'That OTP is incorrect or has expired. Please try again.';
-    }
-    return m; // e.g. "Invalid login credentials" on the dashboard
-  }
-  if (e is StorageException) return e.message;
-  if (e is FunctionException) {
-    final d = e.details;
-    if (d is Map && d['error'] != null) return d['error'].toString();
-    return 'Something went wrong on our side (${e.status}). Please try again.';
-  }
-  return 'Something went wrong. Please try again.';
-}

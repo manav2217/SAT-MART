@@ -1,0 +1,13 @@
+{
+  "supabase_url": "https://kfobeshnenottibqvbkw.supabase.co",
+  "service_role_key": "PASTE-SUPABASE-SECRET-KEY-ONLY-FOR-A-REAL-SYNC",
+  "discontinue_missing": true,
+  "skip_zero_price": true,
+  "include": "in_stock_or_ecommerce",
+  "categorize": true,
+
+  "source": {
+    "type": "csv",
+    "path": "toc_items.csv"
+  }
+}

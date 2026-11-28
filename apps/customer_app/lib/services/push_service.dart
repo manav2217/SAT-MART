@@ -38,7 +38,7 @@ class PushService {
     try {
       await Firebase.initializeApp();
     } catch (e) {
-      debugPrint('Push disabled: Firebase not configured ($e)');
+      logError(e, null, 'push init (Firebase not configured)');
       return;
     }
     _ready = true;
@@ -99,7 +99,7 @@ class PushService {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) await _register(token);
     } catch (e) {
-      debugPrint('Push registration failed: $e');
+      logError(e, null, 'push registration');
     }
   }
 
@@ -120,7 +120,9 @@ class PushService {
     if (!_ready || t == null || supa.auth.currentUser == null) return;
     try {
       await supa.rpc('unregister_device_token', params: {'p_token': t});
-    } catch (_) {}
+    } catch (e) {
+      logError(e, null, 'push_service');
+    }
     _registered = false;
   }
 
@@ -151,7 +153,9 @@ class PushService {
     if (payload == null) return;
     try {
       _openOrder((jsonDecode(payload) as Map)['order_id'] as String?);
-    } catch (_) {}
+    } catch (e) {
+      logError(e, null, 'push_service');
+    }
   }
 
   static void _openOrder(String? orderId) {

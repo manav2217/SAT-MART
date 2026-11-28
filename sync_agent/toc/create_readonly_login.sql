@@ -16,4 +16,5 @@ GRANT SELECT ON dbo.Generic    TO satmart_sync;
 GRANT SELECT ON dbo.Profile    TO satmart_sync;
 GRANT SELECT ON dbo.ItemCmpBar TO satmart_sync;
 GRANT SELECT ON dbo.GlobalVals TO satmart_sync;
+GRANT SELECT ON dbo.ItemCmpBar TO satmart_sync;
 GO

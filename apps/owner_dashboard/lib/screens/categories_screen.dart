@@ -58,7 +58,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         ],
       ),
     );
-    if (ok != true || name.text.trim().isEmpty) return;
+    if (ok != true) return;
+    if (name.text.trim().isEmpty) {
+      if (mounted) {
+        showError(context,
+            const UserFacingException('Please enter a category name.'));
+      }
+      return;
+    }
     final values = {
       'name': name.text.trim(),
       'sort_order': int.tryParse(sort.text) ?? 0
@@ -96,32 +103,64 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.hasError) {
-            return Center(child: Text(friendlyError(snap.error!)));
+            return ErrorState(
+                error: snap.error!, where: 'categories', onRetry: _reload);
           }
-          if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          if (!snap.hasData) return loadingView;
           final list = snap.data!;
-          return ListView.separated(
-            padding: const EdgeInsets.only(bottom: 80),
-            itemCount: list.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (_, i) {
-              final c = list[i];
-              return ListTile(
-                leading: CircleAvatar(child: Text('${c.sortOrder}')),
-                title: Text(c.name),
-                subtitle: Text(c.externalId == null
-                    ? 'Created in dashboard'
-                    : 'From Turnover Center · ${c.externalId}'),
-                onTap: () => _edit(c),
-                trailing: Switch(
-                    value: c.isActive, onChanged: (v) => _setActive(c, v)),
-              );
-            },
+          if (list.isEmpty) {
+            return const EmptyState(
+                icon: Icons.category_outlined,
+                title: 'No categories yet',
+                message:
+                    'Categories are created from Turnover Center groups on the first sync, or add one yourself.');
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
+            children: [
+              Align(
+                alignment: Alignment.topLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: SectionCard(
+                    title: 'Categories (${list.length})',
+                    trailing: const Text('Lower number shows first',
+                        style: TextStyle(fontSize: 12, color: SatColors.muted)),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Column(
+                      children: [
+                        for (final c in list) _row(c),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
     );
   }
+
+  Widget _row(ProductCategory c) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: CircleAvatar(
+            backgroundColor:
+                c.isActive ? SatColors.mint : const Color(0xFFF2F4F6),
+            child: Text('${c.sortOrder}',
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color:
+                        c.isActive ? SatColors.evergreen : SatColors.muted))),
+        title: Text(c.name,
+            style: TextStyle(color: c.isActive ? null : SatColors.faint)),
+        subtitle: Text(c.externalId == null
+            ? 'Created in dashboard'
+            : 'From Turnover Center · ${c.externalId}'),
+        onTap: () => _edit(c),
+        trailing: Tooltip(
+          message: c.isActive ? 'Shown in app' : 'Hidden from app',
+          child: Switch(value: c.isActive, onChanged: (v) => _setActive(c, v)),
+        ),
+      );
 }

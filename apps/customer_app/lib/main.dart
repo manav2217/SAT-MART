@@ -30,6 +30,7 @@ class CustomerApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         navigatorKey: PushService.navigatorKey,
         theme: satTheme(),
+        builder: satFixedTextScale,
         home: const SplashGate(child: HomeShell()),
       ),
     );

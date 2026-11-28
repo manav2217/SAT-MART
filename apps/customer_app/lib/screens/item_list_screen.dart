@@ -115,7 +115,9 @@ class _ItemListScreenState extends State<ItemListScreen> {
       final n = await CatalogApi.countItems(
           categoryId: widget.categoryId, featuredOnly: widget.featuredOnly);
       if (mounted) setState(() => _count = n);
-    } catch (_) {/* header just omits the count */}
+    } catch (e) {
+      logError(e, null, 'item_list_screen'); /* header just omits the count */
+    }
   }
 
   Future<void> _chooseSort() async {

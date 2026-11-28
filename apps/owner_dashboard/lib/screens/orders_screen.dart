@@ -32,7 +32,9 @@ class OrdersScreen extends StatefulWidget {
 }
 
 class _OrdersScreenState extends State<OrdersScreen> {
-  final _stream = supa
+  late Stream<List<Order>> _stream = _open();
+
+  Stream<List<Order>> _open() => supa
       .from('orders')
       .stream(primaryKey: ['id'])
       .order('created_at', ascending: false)
@@ -48,11 +50,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
       stream: _stream,
       builder: (context, snap) {
         if (snap.hasError) {
-          return Center(child: Text(friendlyError(snap.error!)));
+          return ErrorState(
+              error: snap.error!,
+              where: 'orders stream',
+              onRetry: () => setState(() => _stream = _open()));
         }
-        if (!snap.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
+        if (!snap.hasData) return loadingView;
         final all = snap.data!;
         final list = all.where(_filter.matches).toList();
         final selected = all.where((o) => o.id == _selectedId).firstOrNull;
@@ -61,7 +64,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           children: [
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
               child: Row(
                 children: [
                   for (final f in _Filter.values)
@@ -77,25 +80,23 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 ],
               ),
             ),
-            const Divider(height: 1),
             Expanded(
               child: list.isEmpty
-                  ? const Center(child: Text('No orders here'))
+                  ? EmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'No orders here',
+                      message: _filter == _Filter.newOrders
+                          ? 'New orders from the app will appear here instantly.'
+                          : null)
                   : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       itemCount: list.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
                       itemBuilder: (_, i) {
                         final o = list[i];
-                        return ListTile(
+                        return _OrderCard(
+                          order: o,
                           selected: o.id == _selectedId,
-                          leading: Icon(o.isDelivery
-                              ? Icons.delivery_dining
-                              : Icons.store),
-                          title: Text(
-                              '${o.displayNo} · ${o.customerName ?? 'Customer'} · ${rupees(o.total)}'),
-                          subtitle: Text(
-                              '${formatDateTime(o.createdAt)} · ${o.paymentLabel}${o.isPaid ? ' ✓' : ''}'),
-                          trailing: StatusChip(o.status),
                           onTap: () {
                             if (wide) {
                               setState(() => _selectedId = o.id);
@@ -122,11 +123,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
         if (!wide) return listPane;
         return Row(
           children: [
-            SizedBox(width: 520, child: listPane),
-            const VerticalDivider(width: 1),
+            SizedBox(width: 480, child: listPane),
+            const VerticalDivider(width: 1, color: SatColors.line),
             Expanded(
               child: selected == null
-                  ? const Center(child: Text('Select an order'))
+                  ? const EmptyState(
+                      icon: Icons.touch_app_outlined,
+                      title: 'Select an order',
+                      message: 'Order details and next steps show here.')
                   // Key on status so the detail reloads when the order changes.
                   : OrderDetail(
                       key: ValueKey(
@@ -233,34 +237,46 @@ class _OrderDetailState extends State<OrderDetail> {
       if (o.status != OrderStatus.completed &&
           o.status != OrderStatus.cancelled)
         TextButton(
-            onPressed: () => _cancel(o), child: const Text('Cancel order')),
+            style:
+                TextButton.styleFrom(foregroundColor: const Color(0xFFB91C1C)),
+            onPressed: () => _cancel(o),
+            child: const Text('Cancel order')),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     return FutureBuilder<Order>(
       future: _future,
       builder: (context, snap) {
         if (snap.hasError) {
-          return Center(child: Text(friendlyError(snap.error!)));
+          return ErrorState(
+              error: snap.error!,
+              where: 'order detail',
+              onRetry: () => setState(() => _future = _load()));
         }
-        if (!snap.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
+        if (!snap.hasData) return loadingView;
         final o = snap.data!;
         return ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(24),
           children: [
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Order ${o.displayNo}', style: t.headlineSmall),
-                const SizedBox(width: 12),
+                Text('Order ${o.displayNo}',
+                    style: const TextStyle(
+                        fontFamily: SatFonts.display,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: SatColors.ink)),
                 StatusChip(o.status),
               ],
             ),
-            Text(formatDateTime(o.createdAt)),
+            const SizedBox(height: 4),
+            Text(formatDateTime(o.createdAt),
+                style: const TextStyle(color: SatColors.muted)),
             const SizedBox(height: 16),
             Wrap(
                 spacing: 8,
@@ -268,60 +284,100 @@ class _OrderDetailState extends State<OrderDetail> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: _actions(o)),
             const SizedBox(height: 20),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(o.isDelivery ? 'Home delivery' : 'Store pickup',
-                        style: t.titleMedium),
+            SectionCard(
+              title: o.isDelivery ? 'Home delivery' : 'Store pickup',
+              trailing: Icon(
+                  o.isDelivery
+                      ? Icons.delivery_dining_outlined
+                      : Icons.storefront_outlined,
+                  color: SatColors.teal),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SelectableText(o.customerName ?? 'Customer',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 15)),
+                  if (o.customerPhone != null)
+                    SelectableText(o.customerPhone!,
+                        style: const TextStyle(color: SatColors.muted)),
+                  if (o.address != null) ...[
                     const SizedBox(height: 6),
-                    SelectableText(
-                        '${o.customerName ?? ''}  ${o.customerPhone ?? ''}'),
-                    if (o.address != null) SelectableText(o.address!.oneLine),
-                    if (o.notes != null) ...[
-                      const SizedBox(height: 8),
-                      Text('Note: ${o.notes}',
-                          style: const TextStyle(fontStyle: FontStyle.italic)),
-                    ],
-                    const SizedBox(height: 8),
-                    Text(
-                        'Payment: ${o.paymentMethod == 'online' ? 'Online (Razorpay)' : 'Cash/UPI on delivery'} · '
-                        '${o.paymentStatus.toUpperCase()}'),
+                    SelectableText(o.address!.oneLine),
                   ],
-                ),
+                  if (o.notes != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                          color: SatColors.mint,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: SatColors.mintBorder)),
+                      child: Text('Note: ${o.notes}'),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                          child: Text(o.paymentMethod == 'online'
+                              ? 'Online payment (Razorpay)'
+                              : o.paymentLabel)),
+                      _paymentPill(o.paymentStatus),
+                    ],
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
-            Card(
+            SectionCard(
+              title: 'Items (${o.lines.length})',
               child: Column(
                 children: [
                   for (final l in o.lines)
-                    ListTile(
-                      dense: true,
-                      title: Text(l.name),
-                      subtitle: Text([
-                        if (l.unit != null) l.unit!,
-                        '${formatQty(l.qty)} × ${rupees(l.price)}'
-                      ].join(' · ')),
-                      trailing: Text(rupees(l.lineTotal)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(l.name,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600)),
+                                Text(
+                                    [
+                                      if (l.unit != null) l.unit!,
+                                      '${formatQty(l.qty)} × ${rupees(l.price)}'
+                                    ].join(' · '),
+                                    style: const TextStyle(
+                                        fontSize: 13, color: SatColors.muted)),
+                              ],
+                            ),
+                          ),
+                          Text(rupees(l.lineTotal),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600)),
+                        ],
+                      ),
                     ),
-                  const Divider(height: 1),
-                  ListTile(
-                      dense: true,
-                      title: const Text('Item total'),
-                      trailing: Text(rupees(o.subtotal))),
+                  const Divider(height: 24),
+                  _billRow('Item total', rupees(o.subtotal)),
                   if (o.isDelivery)
-                    ListTile(
-                        dense: true,
-                        title: const Text('Delivery fee'),
-                        trailing: Text(rupees(o.deliveryFee))),
-                  ListTile(
-                    title: const Text('Total',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    trailing: Text(rupees(o.total),
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    _billRow('Delivery fee',
+                        o.deliveryFee == 0 ? 'FREE' : rupees(o.deliveryFee)),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Expanded(
+                          child: Text('Total',
+                              style: TextStyle(
+                                  fontFamily: SatFonts.display,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700))),
+                      Text(rupees(o.total), style: SatText.priceHero),
+                    ],
                   ),
                 ],
               ),
@@ -329,6 +385,106 @@ class _OrderDetailState extends State<OrderDetail> {
           ],
         );
       },
+    );
+  }
+
+  Widget _billRow(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            Expanded(
+                child: Text(label,
+                    style: const TextStyle(color: SatColors.muted))),
+            Text(value),
+          ],
+        ),
+      );
+
+  Widget _paymentPill(String status) => switch (status) {
+        'paid' => const Pill.ok('Paid'),
+        'failed' => const Pill.bad('Payment failed'),
+        'refunded' => const Pill.muted('Refunded'),
+        _ => const Pill.warn('Not paid yet'),
+      };
+}
+
+/// One order in the list, styled like the customer app's order cards.
+class _OrderCard extends StatelessWidget {
+  final Order order;
+  final bool selected;
+  final VoidCallback onTap;
+  const _OrderCard(
+      {required this.order, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final o = order;
+    return Card(
+      color: selected ? SatColors.mint : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+            color: selected ? SatColors.evergreen : SatColors.line,
+            width: selected ? 1.5 : 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(o.displayNo,
+                      style: const TextStyle(
+                          fontFamily: SatFonts.display,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: SatColors.ink)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('· ${formatDateTime(o.createdAt)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13, color: SatColors.muted)),
+                  ),
+                  StatusChip(o.status),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(o.customerName ?? 'Customer',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  Icon(
+                      o.isDelivery
+                          ? Icons.delivery_dining_outlined
+                          : Icons.storefront_outlined,
+                      size: 16,
+                      color: SatColors.muted),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                        '${o.isDelivery ? 'Delivery' : 'Pickup'} · ${o.paymentLabel}${o.isPaid ? ' · Paid' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13, color: SatColors.muted)),
+                  ),
+                  Text(rupees(o.total),
+                      style: SatText.price.copyWith(fontSize: 18)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

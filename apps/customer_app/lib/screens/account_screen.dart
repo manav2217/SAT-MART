@@ -184,7 +184,9 @@ class _ProfileCardState extends State<_ProfileCard> {
     try {
       final p = await CatalogApi.myProfile();
       if (mounted) setState(() => _profile = p);
-    } catch (_) {}
+    } catch (e) {
+      logError(e, null, 'account_screen');
+    }
   }
 
   Future<void> _editName() async {
@@ -344,7 +346,9 @@ class _StoreCard extends StatelessWidget {
     var ok = false;
     try {
       ok = await launchUrl(Uri(scheme: 'tel', path: digits));
-    } catch (_) {}
+    } catch (e) {
+      logError(e, null, 'account_screen');
+    }
     if (ok) return;
     await Clipboard.setData(ClipboardData(text: phone));
     if (context.mounted) {
