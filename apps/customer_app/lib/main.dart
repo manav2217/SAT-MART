@@ -4,6 +4,7 @@ import 'package:sat_core/sat_core.dart';
 
 import 'cart.dart';
 import 'screens/home_shell.dart';
+import 'screens/splash_screen.dart';
 import 'services/push_service.dart';
 import 'store.dart';
 
@@ -29,7 +30,7 @@ class CustomerApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         navigatorKey: PushService.navigatorKey,
         theme: satTheme(),
-        home: const HomeShell(),
+        home: const SplashGate(child: HomeShell()),
       ),
     );
   }

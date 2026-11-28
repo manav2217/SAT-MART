@@ -44,11 +44,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.storefront,
-                        size: 40, color: Theme.of(context).colorScheme.primary),
+                    Image.asset(SatBrand.lockupVertical,
+                        height: 240, semanticLabel: AppConfig.storeName),
                     const SizedBox(height: 8),
-                    Text('${AppConfig.storeName} Dashboard',
-                        style: t.titleLarge, textAlign: TextAlign.center),
+                    Text('Owner dashboard',
+                        style: t.titleMedium, textAlign: TextAlign.center),
                     const SizedBox(height: 24),
                     TextField(
                       controller: _email,

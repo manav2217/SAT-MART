@@ -9,7 +9,7 @@
     "type": "odbc",
     "connection_string": "DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost\\SQL2012,1456;DATABASE=ERPDB_xxxx;UID=satmart_sync;PWD=PASTE-READONLY-PASSWORD;Encrypt=no",
     "query_file": "toc/toc_items.sql",
-    "profile_id": 1,
+    "profile_id": 1317,
     "category_from": "generic",
     "ecommerce_only": false
   }

@@ -16,3 +16,28 @@ dependencies:
 
 dev_dependencies:
   flutter_lints: ^4.0.0
+
+flutter:
+  assets:
+    - assets/branding/
+  # Brand fonts (SIL Open Font License, see assets/fonts/OFL-*.txt), bundled so
+  # they work offline. Use via SatFonts / satTheme().
+  fonts:
+    - family: HankenGrotesk
+      fonts:
+        - asset: assets/fonts/HankenGrotesk-400.ttf
+          weight: 400
+        - asset: assets/fonts/HankenGrotesk-500.ttf
+          weight: 500
+        - asset: assets/fonts/HankenGrotesk-600.ttf
+          weight: 600
+        - asset: assets/fonts/HankenGrotesk-700.ttf
+          weight: 700
+    - family: BricolageGrotesque
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque-600.ttf
+          weight: 600
+        - asset: assets/fonts/BricolageGrotesque-700.ttf
+          weight: 700
+        - asset: assets/fonts/BricolageGrotesque-800.ttf
+          weight: 800

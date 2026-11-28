@@ -6,9 +6,12 @@ import '../cart.dart';
 import '../services/order_service.dart';
 import '../services/payment_service.dart';
 import '../store.dart';
+import '../widgets/bill_summary.dart';
 import 'address_form_screen.dart';
 import 'order_detail_screen.dart';
 
+/// Checkout (Stitch "8. Checkout", Kirana Modern): delivery/pickup toggle,
+/// address card, payment radio cards, note, mint bill summary, pinned button.
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
 
@@ -121,144 +124,330 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
+  Future<void> _pickAddress() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.7),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
+              Text('Deliver to', style: Theme.of(c).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              RadioGroupList(
+                addresses: _addresses,
+                selectedId: _addressId,
+                onChanged: (id) => Navigator.pop(c, id),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(c, '__new__'),
+                icon: const Icon(Icons.add),
+                label: const Text('Add new address'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == '__new__') {
+      await _addAddress();
+    } else if (picked != null) {
+      setState(() => _addressId = picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<Cart>();
     final s = context.watch<StoreState>().settings;
     final t = Theme.of(context).textTheme;
-    final fee =
-        _fulfillment == 'delivery' ? s.deliveryFeeFor(cart.subtotal) : 0.0;
+    final delivery = _fulfillment == 'delivery';
+    final fee = delivery ? s.deliveryFeeFor(cart.subtotal) : 0.0;
     final total = cart.subtotal + fee;
+    final address = _addresses.where((a) => a.id == _addressId).firstOrNull;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          Text('How do you want your order?', style: t.titleMedium),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: [
-              ButtonSegment(
-                value: 'delivery',
-                label: const Text('Home delivery'),
-                icon: const Icon(Icons.delivery_dining),
-                enabled: s.deliveryEnabled,
-              ),
-              ButtonSegment(
-                value: 'pickup',
-                label: const Text('Store pickup'),
-                icon: const Icon(Icons.store),
-                enabled: s.pickupEnabled,
-              ),
-            ],
-            selected: {_fulfillment},
-            onSelectionChanged: (v) => setState(() => _fulfillment = v.first),
+          _FulfillmentToggle(
+            value: _fulfillment,
+            deliveryEnabled: s.deliveryEnabled,
+            pickupEnabled: s.pickupEnabled,
+            onChanged: (v) => setState(() => _fulfillment = v),
           ),
           const SizedBox(height: 20),
-          if (_fulfillment == 'delivery') ...[
-            Row(
-              children: [
-                Text('Deliver to', style: t.titleMedium),
-                const Spacer(),
-                TextButton.icon(
-                    onPressed: _addAddress,
-                    icon: const Icon(Icons.add),
-                    label: const Text('New address')),
-              ],
-            ),
-            if (_loadingAddresses)
-              const LinearProgressIndicator()
-            else if (_addresses.isEmpty)
-              const Text('No saved address yet. Add one to continue.')
-            else
-              RadioGroupList(
-                addresses: _addresses,
-                selectedId: _addressId,
-                onChanged: (id) => setState(() => _addressId = id),
-              ),
-          ] else
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.store),
-                title: Text('Pick up from ${s.storeName}'),
-                subtitle: Text(s.address ??
-                    'We will notify you when your order is ready.'),
-              ),
+          Text(delivery ? 'Deliver to' : 'Pick up from', style: t.titleMedium),
+          const SizedBox(height: 8),
+          if (!delivery)
+            _InfoCard(
+              icon: Icons.storefront_outlined,
+              title: s.storeName,
+              subtitle:
+                  s.address ?? 'We will notify you when your order is ready.',
+            )
+          else if (_loadingAddresses)
+            const Card(
+                child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: LinearProgressIndicator()))
+          else if (address == null)
+            _InfoCard(
+              icon: Icons.add_location_alt_outlined,
+              title: 'No saved address yet',
+              subtitle: 'Add one to get your order delivered.',
+              action: 'Add',
+              onAction: _addAddress,
+            )
+          else
+            _InfoCard(
+              icon: Icons.home_outlined,
+              title: '${address.label} · ${address.recipientName}',
+              subtitle: '${address.oneLine}\n${address.phone}',
+              action: 'Change',
+              onAction: _pickAddress,
             ),
           const SizedBox(height: 20),
-          Text('Payment', style: t.titleMedium),
+          Text('Payment method', style: t.titleMedium),
+          const SizedBox(height: 8),
           RadioGroup<String>(
             groupValue: _payment,
             onChanged: (v) => setState(() => _payment = v ?? _payment),
             child: Column(
               children: [
                 if (s.onlinePaymentEnabled)
-                  const RadioListTile<String>(
+                  _PaymentCard(
                     value: 'online',
-                    title: Text('Pay online'),
-                    subtitle: Text('UPI, cards, netbanking, wallets'),
-                    contentPadding: EdgeInsets.zero,
+                    selected: _payment == 'online',
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: 'Pay online',
+                    subtitle: 'UPI, cards, netbanking',
+                    onTap: () => setState(() => _payment = 'online'),
                   ),
+                if (s.onlinePaymentEnabled && s.codEnabled)
+                  const SizedBox(height: 10),
                 if (s.codEnabled)
-                  RadioListTile<String>(
+                  _PaymentCard(
                     value: 'cod',
-                    title: Text(_fulfillment == 'delivery'
-                        ? 'Cash / UPI on delivery'
-                        : 'Pay at store'),
-                    contentPadding: EdgeInsets.zero,
+                    selected: _payment == 'cod',
+                    icon: delivery
+                        ? Icons.payments_outlined
+                        : Icons.storefront_outlined,
+                    title: delivery ? 'Cash / UPI on delivery' : 'Pay at store',
+                    subtitle: delivery
+                        ? 'Pay when your order arrives'
+                        : 'Pay when you collect your order',
+                    onTap: () => setState(() => _payment = 'cod'),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
           TextField(
             controller: _notes,
             maxLines: 2,
             decoration: const InputDecoration(
-                labelText: 'Note for the store (optional)'),
+              hintText: 'Add a note for your order (optional)',
+              prefixIcon: Padding(
+                padding: EdgeInsets.only(left: 12, right: 8, bottom: 20),
+                child: Icon(Icons.edit_note, color: SatColors.muted),
+              ),
+              prefixIconConstraints: BoxConstraints(),
+              contentPadding: EdgeInsets.all(14),
+            ),
           ),
-          const Divider(height: 32),
-          _line('Item total', rupees(cart.subtotal)),
-          if (_fulfillment == 'delivery')
-            _line('Delivery fee', fee == 0 ? 'FREE' : rupees(fee)),
-          const SizedBox(height: 4),
-          _line('To pay', rupees(total), bold: true),
+          const SizedBox(height: 20),
+          BillSummary(
+            itemTotal: cart.subtotal,
+            deliveryFee: delivery ? fee : null,
+            toPay: total,
+            mint: true,
+          ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
+      bottomNavigationBar: BottomActionBar(
+        child: SizedBox(
+          width: double.infinity,
           child: FilledButton(
             onPressed: _placing ? null : _placeOrder,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: _placing
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(_payment == 'online'
-                      ? 'Pay ${rupees(total)}'
-                      : 'Place order · ${rupees(total)}'),
-            ),
+            child: _placing
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.5))
+                : Text(_payment == 'online'
+                    ? 'Pay ${rupees(total)}'
+                    : 'Place order · ${rupees(total)}'),
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _line(String a, String b, {bool bold = false}) {
-    final style = TextStyle(
-        fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-        fontSize: bold ? 16 : null);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+/// Grey rounded track with an evergreen pill on the selected option.
+class _FulfillmentToggle extends StatelessWidget {
+  final String value;
+  final bool deliveryEnabled, pickupEnabled;
+  final ValueChanged<String> onChanged;
+  const _FulfillmentToggle(
+      {required this.value,
+      required this.deliveryEnabled,
+      required this.pickupEnabled,
+      required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget seg(String v, String label, IconData icon, bool enabled) {
+      final sel = value == v;
+      final fg =
+          sel ? Colors.white : (enabled ? SatColors.ink : SatColors.faint);
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: sel,
+          enabled: enabled,
+          child: GestureDetector(
+            onTap: enabled && !sel ? () => onChanged(v) : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 44,
+              decoration: ShapeDecoration(
+                  color: sel ? SatColors.evergreen : Colors.transparent,
+                  shape: const StadiumBorder()),
+              child:
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: 19, color: fg),
+                const SizedBox(width: 6),
+                Text(label,
+                    style: TextStyle(
+                        fontFamily: SatFonts.body,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: fg)),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: const ShapeDecoration(
+          color: Color(0xFFECEEF0), shape: StadiumBorder()),
       child: Row(children: [
-        Text(a, style: style),
-        const Spacer(),
-        Text(b, style: style)
+        seg('delivery', 'Home delivery', Icons.delivery_dining_outlined,
+            deliveryEnabled),
+        seg('pickup', 'Store pickup', Icons.storefront_outlined, pickupEnabled),
       ]),
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  final IconData icon;
+  final String title, subtitle;
+  final String? action;
+  final VoidCallback? onAction;
+  const _InfoCard(
+      {required this.icon,
+      required this.title,
+      required this.subtitle,
+      this.action,
+      this.onAction});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+                radius: 22,
+                backgroundColor: const Color(0xFFD1FAE5),
+                child: Icon(icon, color: SatColors.evergreen)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: t.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: t.bodySmall?.copyWith(height: 1.4)),
+                  ]),
+            ),
+            if (action != null)
+              TextButton(onPressed: onAction, child: Text(action!)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PaymentCard extends StatelessWidget {
+  final String value;
+  final bool selected;
+  final IconData icon;
+  final String title, subtitle;
+  final VoidCallback onTap;
+  const _PaymentCard(
+      {required this.value,
+      required this.selected,
+      required this.icon,
+      required this.title,
+      required this.subtitle,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Material(
+      color: selected ? SatColors.mint : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+            color: selected ? SatColors.evergreen : SatColors.line,
+            width: selected ? 1.5 : 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+          child: Row(children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor:
+                  selected ? const Color(0xFFD1FAE5) : const Color(0xFFF2F4F6),
+              child: Icon(icon,
+                  size: 20,
+                  color: selected ? SatColors.evergreen : SatColors.muted),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: t.titleSmall),
+                    Text(subtitle, style: t.bodySmall),
+                  ]),
+            ),
+            Radio<String>(value: value, activeColor: SatColors.evergreen),
+          ]),
+        ),
+      ),
     );
   }
 }

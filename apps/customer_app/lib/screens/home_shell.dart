@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sat_core/sat_core.dart';
 
 import '../cart.dart';
 import 'account_screen.dart';
@@ -37,10 +38,12 @@ class _HomeShellState extends State<HomeShell> {
           const NavigationDestination(
               icon: Icon(Icons.storefront_outlined), label: 'Shop'),
           const NavigationDestination(
-              icon: Icon(Icons.grid_view_outlined), label: 'Categories'),
+              icon: Icon(Icons.category_outlined), label: 'Categories'),
           NavigationDestination(
             icon: Badge(
               isLabelVisible: count > 0,
+              backgroundColor: SatColors.turmeric,
+              textColor: SatColors.evergreen,
               label: Text('$count'),
               child: const Icon(Icons.shopping_cart_outlined),
             ),

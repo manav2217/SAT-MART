@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:sat_core/sat_core.dart';
 
@@ -114,7 +115,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   }
 
   Widget? _pincodeStatus(StoreSettings settings) {
-    final scheme = Theme.of(context).colorScheme;
     final pin = _pincode.text;
     if (!PincodeLookup.isValid(pin)) return null;
 
@@ -122,10 +122,10 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
         settings.deliveryPincodes.contains(pin);
     if (!deliverable) {
       return _StatusLine(
-        icon: Icons.info_outline,
-        color: scheme.error,
+        icon: Icons.error_outline,
+        tone: _Tone.error,
         text: settings.pickupEnabled
-            ? 'Sorry, we don\'t deliver to $pin yet. You can still save it and choose store pickup.'
+            ? 'Sorry, we don\'t deliver to $pin yet. You can still save it and choose store pickup at checkout.'
             : 'Sorry, we don\'t deliver to $pin yet.',
       );
     }
@@ -133,8 +133,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       _Lookup.loading =>
         const _StatusLine(icon: Icons.search, text: 'Finding your area…'),
       _Lookup.found => _StatusLine(
-          icon: Icons.check_circle_outline,
-          color: scheme.primary,
+          icon: Icons.verified_outlined,
+          tone: _Tone.ok,
           text:
               '${_city.text}${_state.text.isEmpty ? '' : ', ${_state.text}'} · we deliver here',
         ),
@@ -146,11 +146,33 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     };
   }
 
+  bool get _deliverable {
+    final pins = context.read<StoreState>().settings.deliveryPincodes;
+    return pins.isEmpty || pins.contains(_pincode.text);
+  }
+
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: 12);
+    const gap = SizedBox(height: 16);
+    final t = Theme.of(context).textTheme;
     final settings = context.watch<StoreState>().settings;
     final status = _pincodeStatus(settings);
+    final validPin = PincodeLookup.isValid(_pincode.text);
+
+    Widget pinSuffix() {
+      if (_lookup == _Lookup.loading) {
+        return const UnconstrainedBox(
+          child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2)),
+        );
+      }
+      if (!validPin) return const SizedBox.shrink();
+      return _deliverable
+          ? const Icon(Icons.check_circle_outline, color: SatColors.sprout)
+          : const Icon(Icons.error_outline, color: Color(0xFFB91C1C));
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -159,119 +181,219 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            TextFormField(
-              controller: _pincode,
-              autofocus: widget.existing == null,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              onChanged: _onPincode,
-              decoration: InputDecoration(
-                labelText: 'Pincode',
-                counterText: '',
-                suffixIcon: _lookup == _Lookup.loading
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2)),
-                      )
-                    : null,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Labeled(
+                      'Pincode',
+                      required: true,
+                      child: TextFormField(
+                        controller: _pincode,
+                        autofocus: widget.existing == null,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(6),
+                        ],
+                        onChanged: _onPincode,
+                        style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 1),
+                        decoration: InputDecoration(
+                          hintText: '6-digit pincode',
+                          prefixIcon: const Icon(Icons.location_on_outlined,
+                              color: SatColors.teal),
+                          suffixIcon: pinSuffix(),
+                        ),
+                        validator: (v) => PincodeLookup.isValid(v ?? '')
+                            ? null
+                            : 'Enter a valid 6-digit pincode',
+                      ),
+                    ),
+                    if (status != null)
+                      Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: status),
+                    gap,
+                    _Labeled(
+                      'Area / Locality',
+                      child: _areas.isNotEmpty
+                          ? DropdownMenu<String>(
+                              controller: _area,
+                              expandedInsets: EdgeInsets.zero,
+                              enableFilter: true,
+                              requestFocusOnTap: true,
+                              hintText: 'Pick or type your area',
+                              helperText:
+                                  'Pick from the list or type your society/area',
+                              trailingIcon:
+                                  const Icon(Icons.keyboard_arrow_down),
+                              dropdownMenuEntries: [
+                                for (final a in _areas)
+                                  DropdownMenuEntry(value: a, label: a)
+                              ],
+                            )
+                          : TextFormField(
+                              controller: _area,
+                              decoration: const InputDecoration(
+                                  hintText: 'e.g. Navrangpura'),
+                            ),
+                    ),
+                    gap,
+                    _Labeled(
+                      'House / Flat / Building',
+                      required: true,
+                      child: TextFormField(
+                        controller: _line1,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                            hintText: 'e.g. B-402, Shivalik Residency'),
+                        validator: _required,
+                      ),
+                    ),
+                    gap,
+                    _Labeled(
+                      'Landmark',
+                      optional: true,
+                      child: TextFormField(
+                        controller: _landmark,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(
+                            hintText: 'e.g. Near Municipal Market'),
+                      ),
+                    ),
+                    gap,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _Labeled(
+                            'City',
+                            required: true,
+                            child: TextFormField(
+                                controller: _city, validator: _required),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: _Labeled('State',
+                                child: TextFormField(controller: _state))),
+                      ],
+                    ),
+                    gap,
+                    _Labeled(
+                      'Full name',
+                      required: true,
+                      child: TextFormField(
+                        controller: _name,
+                        textCapitalization: TextCapitalization.words,
+                        autofillHints: const [AutofillHints.name],
+                        decoration:
+                            const InputDecoration(hintText: "Receiver's name"),
+                        validator: _required,
+                      ),
+                    ),
+                    gap,
+                    _Labeled(
+                      'Mobile number',
+                      required: true,
+                      child: TextFormField(
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ],
+                        decoration: const InputDecoration(
+                          hintText: '10-digit mobile number',
+                          prefixIcon: Padding(
+                            padding: EdgeInsets.only(left: 14, right: 8),
+                            child: Text('+91',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: SatColors.ink)),
+                          ),
+                          prefixIconConstraints:
+                              BoxConstraints(minWidth: 0, minHeight: 0),
+                        ),
+                        validator: (v) =>
+                            (v ?? '').replaceAll(RegExp(r'\D'), '').length < 10
+                                ? 'Enter a valid number'
+                                : null,
+                      ),
+                    ),
+                    gap,
+                    Text('Save address as', style: t.labelMedium),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (l, icon) in [
+                          ('Home', Icons.home_outlined),
+                          ('Work', Icons.work_outline),
+                          ('Other', Icons.bookmark_border),
+                        ])
+                          _LabelChip(
+                            label: l,
+                            icon: icon,
+                            selected: _label.text == l,
+                            onTap: () => setState(() => _label.text = l),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Use as default address',
+                                  style: t.titleSmall),
+                              Text('Picked automatically at checkout',
+                                  style: t.bodySmall),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: _isDefault,
+                          activeTrackColor: SatColors.evergreen,
+                          onChanged: (v) => setState(() => _isDefault = v),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        onPressed: _saving ? null : _save,
+                        child: _saving
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2.5))
+                            : const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check, size: 20),
+                                  SizedBox(width: 8),
+                                  Text('Save address')
+                                ],
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              validator: (v) => PincodeLookup.isValid(v ?? '')
-                  ? null
-                  : 'Enter a valid 6-digit pincode',
             ),
-            if (status != null)
-              Padding(padding: const EdgeInsets.only(top: 6), child: status),
-            gap,
-            if (_areas.isNotEmpty)
-              DropdownMenu<String>(
-                controller: _area,
-                expandedInsets: EdgeInsets.zero,
-                enableFilter: true,
-                requestFocusOnTap: true,
-                label: const Text('Area / locality'),
-                helperText: 'Pick from the list or type your society/area',
-                dropdownMenuEntries: [
-                  for (final a in _areas) DropdownMenuEntry(value: a, label: a)
-                ],
-              )
-            else
-              TextFormField(
-                  controller: _area,
-                  decoration:
-                      const InputDecoration(labelText: 'Area / society')),
-            gap,
-            TextFormField(
-              controller: _line1,
-              decoration: const InputDecoration(
-                  labelText: 'House / flat no., building, street'),
-              validator: _required,
-            ),
-            gap,
-            TextFormField(
-                controller: _landmark,
-                decoration:
-                    const InputDecoration(labelText: 'Landmark (optional)')),
-            gap,
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                      controller: _city,
-                      decoration: const InputDecoration(labelText: 'City'),
-                      validator: _required),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                      controller: _state,
-                      decoration: const InputDecoration(labelText: 'State')),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            TextFormField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Full name'),
-              validator: _required,
-            ),
-            gap,
-            TextFormField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Mobile number'),
-              validator: (v) =>
-                  (v ?? '').replaceAll(RegExp(r'\D'), '').length < 10
-                      ? 'Enter a valid number'
-                      : null,
-            ),
-            gap,
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final l in ['Home', 'Work', 'Other'])
-                  ChoiceChip(
-                    label: Text(l),
-                    selected: _label.text == l,
-                    onSelected: (_) => setState(() => _label.text = l),
-                  ),
-              ],
-            ),
-            SwitchListTile(
-              value: _isDefault,
-              onChanged: (v) => setState(() => _isDefault = v),
-              title: const Text('Use as default address'),
-              contentPadding: EdgeInsets.zero,
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-                onPressed: _saving ? null : _save,
-                child: const Text('Save address')),
           ],
         ),
       ),
@@ -279,22 +401,113 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   }
 }
 
-class _StatusLine extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final Color? color;
-  const _StatusLine({required this.icon, required this.text, this.color});
+/// Field label above the input, with a red * for required fields.
+class _Labeled extends StatelessWidget {
+  final String label;
+  final bool required;
+  final bool optional;
+  final Widget child;
+  const _Labeled(this.label,
+      {required this.child, this.required = false, this.optional = false});
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final t = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(icon, size: 18, color: c),
-        const SizedBox(width: 6),
-        Expanded(child: Text(text, style: TextStyle(color: c, fontSize: 13))),
+        Text.rich(TextSpan(children: [
+          TextSpan(text: label, style: t.labelMedium),
+          if (required)
+            TextSpan(
+                text: ' *',
+                style: t.labelMedium?.copyWith(color: const Color(0xFFB91C1C))),
+          if (optional)
+            TextSpan(
+                text: ' (optional)',
+                style: t.labelMedium?.copyWith(color: SatColors.faint)),
+        ])),
+        const SizedBox(height: 6),
+        child,
       ],
+    );
+  }
+}
+
+class _LabelChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  const _LabelChip(
+      {required this.label,
+      required this.icon,
+      required this.selected,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? Colors.white : SatColors.ink;
+    return Material(
+      color: selected ? SatColors.evergreen : Colors.white,
+      shape: StadiumBorder(
+          side: BorderSide(
+              color: selected ? SatColors.evergreen : SatColors.line)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 18, color: fg),
+            const SizedBox(width: 6),
+            Text(label,
+                style: TextStyle(
+                    fontFamily: SatFonts.body,
+                    fontWeight: FontWeight.w600,
+                    color: fg)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+enum _Tone { ok, error, neutral }
+
+class _StatusLine extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final _Tone tone;
+  const _StatusLine(
+      {required this.icon, required this.text, this.tone = _Tone.neutral});
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (tone) {
+      _Tone.ok => (const Color(0xFFD1FAE5), SatColors.evergreen),
+      _Tone.error => (const Color(0xFFFEE2E2), const Color(0xFFB91C1C)),
+      _Tone.neutral => (const Color(0xFFF2F4F6), SatColors.muted),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: fg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text,
+                style: TextStyle(
+                    fontFamily: SatFonts.body,
+                    color: fg,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
     );
   }
 }

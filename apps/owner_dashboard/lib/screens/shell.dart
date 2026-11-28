@@ -70,7 +70,7 @@ class _DashboardShellState extends State<DashboardShell> {
         .listen((all) {
           final count = all.where((r) => r['status'] == 'placed').length;
           if (mounted) setState(() => _newOrders = count);
-        });
+        }, onError: (_) {}); // offline / realtime unavailable: keep the last count
 
     // In-page bar for new notifications. Uses the notification list (written at
     // commit with the final total), not the raw order row, which is created
@@ -181,8 +181,8 @@ class _DashboardShellState extends State<DashboardShell> {
             onDestinationSelected: (i) => setState(() => _index = i),
             leading: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Icon(Icons.storefront,
-                  color: Theme.of(context).colorScheme.primary, size: 32),
+              child: Image.asset(SatBrand.logoMark,
+                  width: 44, height: 44, semanticLabel: AppConfig.storeName),
             ),
             destinations: [
               for (var i = 0; i < _sections.length; i++)

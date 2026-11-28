@@ -6,6 +6,16 @@ import 'models/store_settings.dart';
 
 const itemSelect = '*, categories(name)';
 
+/// Sort orders offered on product lists.
+enum ItemSort {
+  name('Name (A–Z)'),
+  priceLow('Price: low to high'),
+  priceHigh('Price: high to low');
+
+  const ItemSort(this.label);
+  final String label;
+}
+
 /// Catalog queries shared by the customer app and the owner dashboard.
 /// Row-level security decides what each user can see.
 class CatalogApi {
@@ -24,6 +34,7 @@ class CatalogApi {
     bool customerView = true,
     int offset = 0,
     int limit = 40,
+    ItemSort sort = ItemSort.name,
   }) async {
     var q = supa.from('items').select(itemSelect);
     if (customerView) q = q.eq('is_active', true).eq('discontinued', false);
@@ -35,8 +46,41 @@ class CatalogApi {
       q = q.or(
           'name.ilike.%$escaped%,brand.ilike.%$escaped%,barcode.eq.$escaped');
     }
-    final rows = await q.order('name').range(offset, offset + limit - 1);
+    final ordered = switch (sort) {
+      ItemSort.name => q.order('name', ascending: true),
+      ItemSort.priceLow =>
+        q.order('price', ascending: true).order('name', ascending: true),
+      ItemSort.priceHigh =>
+        q.order('price', ascending: false).order('name', ascending: true),
+    };
+    final rows = await ordered.range(offset, offset + limit - 1);
     return rows.map(Item.fromJson).toList();
+  }
+
+  /// Current catalog rows for these item ids (used by "Reorder"). Inactive or
+  /// discontinued items are left out.
+  static Future<List<Item>> itemsByIds(List<String> ids) async {
+    if (ids.isEmpty) return [];
+    final rows = await supa
+        .from('items')
+        .select(itemSelect)
+        .inFilter('id', ids)
+        .eq('is_active', true)
+        .eq('discontinued', false);
+    return rows.map(Item.fromJson).toList();
+  }
+
+  /// Number of items customers can see in a category (or offers), for list headers.
+  static Future<int> countItems(
+      {String? categoryId, bool featuredOnly = false}) async {
+    var q = supa
+        .from('items')
+        .count()
+        .eq('is_active', true)
+        .eq('discontinued', false);
+    if (categoryId != null) q = q.eq('category_id', categoryId);
+    if (featuredOnly) q = q.eq('is_featured', true);
+    return await q;
   }
 
   static Future<StoreSettings> settings() async {

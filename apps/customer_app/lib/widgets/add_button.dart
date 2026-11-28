@@ -4,20 +4,31 @@ import 'package:sat_core/sat_core.dart';
 
 import '../cart.dart';
 
-/// "ADD" button that turns into a − qty + stepper once the item is in the cart.
+/// Evergreen "ADD" pill that turns into a − qty + stepper once the item is in
+/// the cart (Kirana Modern design). Out-of-stock items show a grey label.
 class AddButton extends StatelessWidget {
   final Item item;
-  const AddButton(this.item, {super.key});
+  final double height;
+  const AddButton(this.item, {super.key, this.height = 40});
 
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<Cart>();
     final qty = cart.qtyOf(item.id);
-    final scheme = Theme.of(context).colorScheme;
 
     if (!item.inStock) {
-      return Text('Out of stock',
-          style: TextStyle(color: scheme.error, fontSize: 12));
+      return Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        decoration: const ShapeDecoration(
+            color: Color(0xFFF2F4F6), shape: StadiumBorder()),
+        child: Text('Out of stock',
+            style: Theme.of(context)
+                .textTheme
+                .labelMedium
+                ?.copyWith(color: SatColors.faint)),
+      );
     }
 
     void add() {
@@ -29,33 +40,44 @@ class AddButton extends StatelessWidget {
       }
     }
 
+    const label = TextStyle(
+        fontFamily: SatFonts.body,
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: Colors.white);
+
     if (qty == 0) {
       return SizedBox(
-        height: 32,
-        child: OutlinedButton(
-          onPressed: add,
-          style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 16)),
-          child: const Text('ADD'),
+        height: height,
+        child: Material(
+          color: SatColors.evergreen,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: add,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: Center(child: Text('ADD', style: label)),
+            ),
+          ),
         ),
       );
     }
 
     return Container(
-      height: 32,
-      decoration: BoxDecoration(
-          color: scheme.primary, borderRadius: BorderRadius.circular(16)),
+      height: height,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      decoration: const ShapeDecoration(
+          color: SatColors.evergreen, shape: StadiumBorder()),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _StepIcon(Icons.remove, () => cart.remove(item)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text('$qty',
-                style: TextStyle(
-                    color: scheme.onPrimary, fontWeight: FontWeight.bold)),
+          _StepIcon(Icons.remove, 'Remove one', () => cart.remove(item)),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 20),
+            child: Text('$qty', textAlign: TextAlign.center, style: label),
           ),
-          _StepIcon(Icons.add, add),
+          _StepIcon(Icons.add, 'Add one', add),
         ],
       ),
     );
@@ -64,17 +86,21 @@ class AddButton extends StatelessWidget {
 
 class _StepIcon extends StatelessWidget {
   final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
-  const _StepIcon(this.icon, this.onTap);
+  const _StepIcon(this.icon, this.tooltip, this.onTap);
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Icon(icon,
-              size: 18, color: Theme.of(context).colorScheme.onPrimary),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tooltip,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Icon(icon, size: 17, color: Colors.white),
+          ),
         ),
       );
 }
