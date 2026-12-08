@@ -1,4 +1,5 @@
 import 'config.dart';
+import 'models/banner.dart';
 import 'models/category.dart';
 import 'models/item.dart';
 import 'models/profile.dart';
@@ -81,6 +82,15 @@ class CatalogApi {
     if (categoryId != null) q = q.eq('category_id', categoryId);
     if (featuredOnly) q = q.eq('is_featured', true);
     return await q;
+  }
+
+  /// Home-screen banners, in display order. Customers only see active ones
+  /// (row-level security also hides inactive banners from them).
+  static Future<List<PromoBanner>> banners({bool activeOnly = true}) async {
+    var q = supa.from('banners').select();
+    if (activeOnly) q = q.eq('is_active', true);
+    final rows = await q.order('sort_order').order('created_at');
+    return rows.map(PromoBanner.fromJson).toList();
   }
 
   static Future<StoreSettings> settings() async {

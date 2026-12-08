@@ -6,6 +6,8 @@
   "skip_zero_price": true,
   "include": "in_stock_or_ecommerce",
   "categorize": true,
+  "skip_names": [],
+  "skip_codes": [],
 
   "source": {
     "type": "odbc",

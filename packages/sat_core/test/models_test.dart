@@ -32,6 +32,21 @@ void main() {
       expect(i.syncedAt, DateTime.utc(2026, 11, 28, 5));
     });
 
+    test('toJson round trip', () {
+      final i = Item(
+          id: 'i1', name: 'Tata Salt', categoryName: 'Kirana', price: 27, mrp: 28,
+          stock: 2.5, imageUrl: 'u', isFeatured: true, source: 'turnover',
+          syncedAt: DateTime.utc(2026, 11, 28, 5));
+      final back = Item.fromJson(i.toJson());
+      expect(back.toJson(), i.toJson());
+      expect(back.categoryName, 'Kirana');
+      expect(back.syncedAt, DateTime.utc(2026, 11, 28, 5));
+    });
+
+    test('toJson without category leaves out the join', () {
+      expect(const Item(id: 'a', name: 'a').toJson().containsKey('categories'), isFalse);
+    });
+
     test('missing optional fields fall back to safe defaults', () {
       final i = Item.fromJson({'id': 'i1', 'name': 'Loose sugar'});
       expect(i.price, 0);
@@ -246,8 +261,51 @@ void main() {
           reason: 'roles are lower-case enum values');
     });
 
+    test('dashboard access by role', () {
+      const admin = Profile(id: '1', role: 'owner');
+      const legacy = Profile(id: '1', role: 'staff');
+      const rider = Profile(id: '1', role: 'delivery');
+      const customer = Profile(id: '1');
+      expect([admin.isAdmin, legacy.isAdmin, rider.isAdmin, customer.isAdmin],
+          [true, true, false, false]);
+      expect(rider.isDelivery, isTrue);
+      expect(rider.isStaff, isFalse, reason: 'delivery must not get admin access');
+      expect([admin.canUseDashboard, rider.canUseDashboard, customer.canUseDashboard],
+          [true, true, false]);
+      expect([admin.roleLabel, legacy.roleLabel, rider.roleLabel, customer.roleLabel],
+          ['Admin', 'Admin', 'Delivery', 'Customer']);
+      expect(const Profile(id: '1', role: 'weird').canUseDashboard, isFalse);
+    });
+
     test('missing role means customer', () {
       expect(Profile.fromJson({'id': '1'}).role, 'customer');
+    });
+  });
+
+  group('PromoBanner', () {
+    test('parses a row', () {
+      final b = PromoBanner.fromJson({
+        'id': 'b1', 'title': ' Diwali ', 'image_url': 'https://x/b.jpg',
+        'category_id': 'c1', 'sort_order': 2.0, 'is_active': false,
+      });
+      expect(b.title, 'Diwali');
+      expect(b.sortOrder, 2);
+      expect(b.isActive, isFalse);
+    });
+
+    test('blank title becomes null and defaults apply', () {
+      final b = PromoBanner.fromJson({'id': 'b1', 'title': '   ', 'image_url': 'u'});
+      expect(b.title, isNull);
+      expect(b.categoryId, isNull);
+      expect(b.sortOrder, 0);
+      expect(b.isActive, isTrue);
+    });
+
+    test('toJson has only editable columns', () {
+      const b = PromoBanner(id: 'b1', imageUrl: 'u', title: 't', sortOrder: 3);
+      expect(b.toJson().keys.toSet(),
+          {'title', 'image_url', 'category_id', 'sort_order', 'is_active'});
+      expect(PromoBanner.fromJson({'id': 'b1', ...b.toJson()}).sortOrder, 3);
     });
   });
 

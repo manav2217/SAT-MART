@@ -30,6 +30,8 @@ class PushService {
   static bool _ready = false;
   static String? _token;
   static bool _registered = false;
+  // Set while _enableForUser() waits for the id from register().
+  static Completer<String>? _pending;
   // ignore: unused_field
   static AppLifecycleListener? _lifecycle;
 
@@ -73,7 +75,20 @@ class PushService {
           .addPostFrameCallback((_) => _openOrder(initial.data['order_id']));
     }
 
-    FirebaseMessaging.instance.onTokenRefresh.listen((t) => _register(t));
+    // FCM sends this phone's id (Firebase Installation ID) after register(),
+    // and again whenever it changes.
+    FirebaseMessaging.instance.onRegistered.listen((id) {
+      final pending = _pending;
+      if (pending != null && !pending.isCompleted) {
+        _pending = null;
+        pending.complete(id);
+        return;
+      }
+      if (id != _token && supa.auth.currentUser != null) {
+        unawaited(_register(id)
+            .catchError((Object e) => logError(e, null, 'push re-register')));
+      }
+    });
     supa.auth.onAuthStateChange.listen((s) {
       // tokenRefreshed = the session came back after being offline: retry then too.
       if (s.event == AuthChangeEvent.signedIn ||
@@ -96,8 +111,10 @@ class PushService {
     try {
       final settings = await FirebaseMessaging.instance.requestPermission();
       if (settings.authorizationStatus == AuthorizationStatus.denied) return;
-      final token = await FirebaseMessaging.instance.getToken();
-      if (token != null) await _register(token);
+      final pending = _pending = Completer<String>();
+      await FirebaseMessaging.instance.register();
+      await _register(
+          await pending.future.timeout(const Duration(seconds: 20)));
     } catch (e) {
       logError(e, null, 'push registration');
     }

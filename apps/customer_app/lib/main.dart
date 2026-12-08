@@ -11,6 +11,7 @@ import 'store.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppConfig.initSupabase();
+  ErrorReporter.install(app: 'customer');
   await PushService.init(); // no-op until Firebase is configured
   runApp(const CustomerApp());
 }
@@ -22,7 +23,9 @@ class CustomerApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => Cart()),
+        ChangeNotifierProvider(
+            create: (_) => Cart(storage: PrefsCartStorage())
+              ..restore(fetch: CatalogApi.itemsByIds)),
         ChangeNotifierProvider(create: (_) => StoreState()..load()),
       ],
       child: MaterialApp(

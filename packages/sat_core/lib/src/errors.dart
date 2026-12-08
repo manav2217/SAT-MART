@@ -26,6 +26,9 @@ const invalidDetailsMessage =
 @visibleForTesting
 void Function(String line)? errorLogSink;
 
+/// Called for every logged error in addition to the log (see ErrorReporter).
+void Function(Object error, String line, String? where)? onErrorLogged;
+
 Object? _lastLogged;
 
 /// Writes the full technical details of [e] to the logs (logcat, Xcode, or the
@@ -55,6 +58,14 @@ void logError(Object e, [StackTrace? stack, String? where]) {
   } else {
     debugPrint(line);
     if (stack != null) debugPrint(stack.toString());
+  }
+  final hook = onErrorLogged;
+  if (hook != null) {
+    try {
+      hook(e, line, where);
+    } catch (_) {
+      // Reporting must never break the app.
+    }
   }
 }
 

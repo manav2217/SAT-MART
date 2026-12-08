@@ -6,9 +6,9 @@
 // - Customer cancelled                    -> owner/staff dashboards
 // - Store moved the order along           -> the customer's phones
 // Deploy with --no-verify-jwt (the database calls it, not a signed-in user).
-import { adminClient, env, json, safeEqual } from "../_shared/util.ts";
+import { adminClient, env, json, safeEqual, serverError } from "../_shared/util.ts";
 import { type PushMessage, sendPush, type ServiceAccount } from "../_shared/fcm.ts";
-import { customerMessage, type Order, staffMessage } from "../_shared/order_messages.ts";
+import { customerMessage, deliveryMessage, type Order, staffMessage } from "../_shared/order_messages.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -49,6 +49,16 @@ Deno.serve(async (req) => {
       }
     }
 
+    const forDelivery = deliveryMessage(order as Order, old_status ?? null, dashboardUrl);
+    if (forDelivery) {
+      const { data: riders } = await admin.from("profiles").select("id").eq("role", "delivery");
+      const ids = (riders ?? []).map((s) => s.id);
+      if (ids.length) {
+        const { data } = await admin.from("device_tokens").select("token").eq("app", "dashboard").in("user_id", ids);
+        jobs.push({ tokens: (data ?? []).map((r) => r.token), msg: forDelivery });
+      }
+    }
+
     if (!jobs.some((j) => j.tokens.length)) return json({ ok: true, sent: 0 });
 
     const sa = JSON.parse(env("FCM_SERVICE_ACCOUNT")) as ServiceAccount;
@@ -65,7 +75,6 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, sent, removed: dead.length });
   } catch (e) {
-    console.error("notify failed:", e);
-    return json({ error: (e as Error).message }, 500);
+    return serverError("notify", e);
   }
 });

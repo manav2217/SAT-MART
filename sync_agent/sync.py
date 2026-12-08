@@ -56,6 +56,23 @@ _PRICE_ONLY = re.compile(r"^[\d\s/\-.,₹]*(rs\.?)?[\d\s/\-.,]*$", re.I)
 _REPEATED = re.compile(r"^([a-z])\1{2,}$", re.I)
 
 
+# Loose counter items billed by amount in TOC ("TEA" at Rs 1). They are not
+# products a customer can order, so they never go to the app. Extend with
+# "skip_names" / "skip_codes" in config.json.
+DEFAULT_SKIP_NAMES = {"TEA", "MASALA", "WHEAT", "BISCUIT", "CAKE", "SAT MART 1"}
+
+
+def _norm_name(name: str) -> str:
+    return re.sub(r"\s+", " ", (name or "").strip()).upper()
+
+
+def skip_rule(cfg: dict):
+    """Returns a function telling whether a row is a configured counter item."""
+    names = DEFAULT_SKIP_NAMES | {_norm_name(n) for n in cfg.get("skip_names", [])}
+    codes = {str(c).strip() for c in cfg.get("skip_codes", [])}
+    return lambda r: _norm_name(r.get("name", "")) in names or str(r.get("code", "")).strip() in codes
+
+
 def is_placeholder_name(name: str) -> bool:
     """Billing shortcuts and test rows in TOC, e.g. "10/-", "100/-", "XXXX", "AAA"."""
     n = (name or "").strip()
@@ -270,14 +287,23 @@ def read_source(cfg: dict) -> list[dict]:
     rows = [r for r in rows if not is_placeholder_name(r["name"])]
     if before != len(rows):
         log.info("Skipped %d placeholder items (e.g. \"10/-\", \"XXXX\")", before - len(rows))
+    is_counter_item = skip_rule(cfg)
+    before = len(rows)
+    rows = [r for r in rows if not is_counter_item(r)]
+    if before != len(rows):
+        log.info("Skipped %d loose counter items (skip_names / skip_codes)", before - len(rows))
     rows, notes = sanitize(rows)
     cfg["_fixed_count"] = len(notes)
     report = cfg.get("fix_report", "fix_in_toc.csv")
     if notes:
-        log.warning("Fixed %d items with impossible numbers (please correct them in Turnover Center):",
-                    len(notes))
-        for n in notes:
+        log.warning("Fixed %d items with wrong MRP/stock in Turnover Center", len(notes))
+        # Full list goes to the report file; the console shows a few examples
+        # (all of them with --verbose).
+        shown = notes if cfg.get("_verbose") else notes[:5]
+        for n in shown:
             log.warning("  %s", n["text"])
+        if len(shown) < len(notes):
+            log.warning("  ... and %d more", len(notes) - len(shown))
         if report:
             report_path = Path(report)
             if not report_path.is_absolute():
@@ -464,14 +490,25 @@ def main():
     ap.add_argument("--config", default=str(Path(__file__).with_name("config.json")))
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--verbose", action="store_true", help="list every repaired item on screen")
+    ap.add_argument("--log-file", metavar="FILE",
+                    help="also write the log to FILE (kept small: 5 files of 1 MB)")
     ap.add_argument("--dry-run-csv", metavar="FILE",
                     help="with --dry-run: also write every item and its category to FILE")
     args = ap.parse_args()
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    if args.log_file:
+        from logging.handlers import RotatingFileHandler
+        Path(args.log_file).parent.mkdir(parents=True, exist_ok=True)
+        handlers.append(RotatingFileHandler(args.log_file, maxBytes=1_000_000, backupCount=4,
+                                            encoding="utf-8"))
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                        handlers=handlers)
     cfg_path = Path(args.config).resolve()
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     cfg["_base_dir"] = str(cfg_path.parent)
+    cfg["_verbose"] = args.verbose
     if args.dry_run_csv:
         cfg["dry_run_csv"] = args.dry_run_csv
     src = cfg.get("source", {})

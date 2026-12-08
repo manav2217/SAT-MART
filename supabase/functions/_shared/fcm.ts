@@ -71,6 +71,20 @@ async function accessToken(sa: ServiceAccount): Promise<string> {
   return cached.token;
 }
 
+/**
+ * FCM is moving from long registration tokens to Firebase Installation IDs
+ * (FIDs, 22 characters). Phones on older app versions still send tokens, so
+ * both are accepted: tokens contain ":" and are much longer than an FID.
+ */
+export function isLegacyToken(id: string): boolean {
+  return id.includes(":") || id.length > 64;
+}
+
+/** The HTTP v1 "message" target for a stored device id. */
+export function sendTarget(id: string): { token: string } | { fid: string } {
+  return isLegacyToken(id) ? { token: id } : { fid: id };
+}
+
 export type SendResult = { token: string; ok: boolean; invalidToken: boolean; error?: string };
 
 /** Sends one message to many device tokens. Tokens that FCM reports as dead are flagged. */
@@ -84,7 +98,7 @@ export async function sendPush(sa: ServiceAccount, tokens: string[], msg: PushMe
       headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         message: {
-          token,
+          ...sendTarget(token),
           notification: { title: msg.title, body: msg.body },
           data: msg.data ?? {},
           android: { priority: "HIGH", notification: { channel_id: "orders", sound: "default" } },

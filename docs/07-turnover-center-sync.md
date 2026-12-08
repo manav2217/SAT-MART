@@ -144,4 +144,17 @@ python3 sync.py --dry-run --dry-run-csv preview.csv
 
 The dry run never connects to Supabase. It prints items per category and writes every item with its category to `preview.csv` for checking in Excel. Exported CSV files in `sync_agent/` are ignored by git.
 
+## Running automatically on the shop PC (Windows)
+
+1. Install Python 3.12 from python.org (tick "Add python.exe to PATH") and the Microsoft "ODBC Driver 17 for SQL Server".
+2. Copy the `sync_agent` folder to the shop PC.
+3. Create the read-only SQL login with `toc/create_readonly_login.sql` (in SSMS, as an admin).
+4. Copy `config.toc.example.json` to `config.json`; fill in the Supabase secret key and the read-only SQL password.
+5. In PowerShell inside `sync_agent`:
+   `powershell -ExecutionPolicy Bypass -File windows\setup_sync.ps1`
+   It installs what is needed, does a dry run, and registers the task **SAT MART Sync** (every 5 minutes, also when nobody is logged in).
+6. `windows\run_sync_now.bat` runs one sync on demand. Logs: `sync_agent\logs\sync.log` (rotated, max 5 MB). Every run also shows on the dashboard's Sync page.
+
+Loose counter items (TEA, MASALA, WHEAT, BISCUIT, CAKE, SAT MART 1) are never published. Add more in `config.json`:
+`"skip_names": ["LOOSE SUGAR"], "skip_codes": [31588]`.
 

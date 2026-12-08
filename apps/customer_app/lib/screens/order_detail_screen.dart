@@ -183,7 +183,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   const _Notice(
                     icon: Icons.cancel_outlined,
                     text:
-                        'This order was cancelled. Any online payment is refunded to the original method.',
+                        'This order was cancelled. If you paid online, please visit the store to get your money back.',
                     background: Color(0xFFFEE2E2),
                     color: Color(0xFFB91C1C),
                   )

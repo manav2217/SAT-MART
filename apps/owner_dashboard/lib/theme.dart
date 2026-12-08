@@ -7,8 +7,8 @@ ThemeData satDashboardTheme() {
   final base = satTheme();
   const body = SatFonts.body;
   const pill = StadiumBorder();
-  WidgetStateProperty<T> sel<T>(T on, T off) =>
-      WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? on : off);
+  WidgetStateProperty<T> sel<T>(T on, T off) => WidgetStateProperty.resolveWith(
+      (s) => s.contains(WidgetState.selected) ? on : off);
 
   return base.copyWith(
     navigationRailTheme: const NavigationRailThemeData(
@@ -50,7 +50,8 @@ ThemeData satDashboardTheme() {
     badgeTheme: const BadgeThemeData(
       backgroundColor: SatColors.turmeric,
       textColor: SatColors.ink,
-      textStyle: TextStyle(fontFamily: body, fontSize: 11, fontWeight: FontWeight.w700),
+      textStyle: TextStyle(
+          fontFamily: body, fontSize: 11, fontWeight: FontWeight.w700),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: Colors.white,
@@ -66,7 +67,8 @@ ThemeData satDashboardTheme() {
       behavior: SnackBarBehavior.floating,
       backgroundColor: SatColors.ink,
       actionTextColor: SatColors.turmeric,
-      contentTextStyle: const TextStyle(fontFamily: body, fontSize: 14, color: Colors.white),
+      contentTextStyle:
+          const TextStyle(fontFamily: body, fontSize: 14, color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       width: 480,
     ),
@@ -75,8 +77,12 @@ ThemeData satDashboardTheme() {
       selectedColor: SatColors.evergreen,
       selectedTileColor: SatColors.mint,
       titleTextStyle: TextStyle(
-          fontFamily: body, fontSize: 15, fontWeight: FontWeight.w600, color: SatColors.ink),
-      subtitleTextStyle: TextStyle(fontFamily: body, fontSize: 13, color: SatColors.muted),
+          fontFamily: body,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: SatColors.ink),
+      subtitleTextStyle:
+          TextStyle(fontFamily: body, fontSize: 13, color: SatColors.muted),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: sel(Colors.white, Colors.white),
@@ -89,17 +95,23 @@ ThemeData satDashboardTheme() {
         backgroundColor: sel(SatColors.evergreen, Colors.white),
         foregroundColor: sel(Colors.white, SatColors.ink),
         side: const WidgetStatePropertyAll(BorderSide(color: SatColors.line)),
-        textStyle: const WidgetStatePropertyAll(
-            TextStyle(fontFamily: body, fontSize: 13, fontWeight: FontWeight.w600)),
+        textStyle: const WidgetStatePropertyAll(TextStyle(
+            fontFamily: body, fontSize: 13, fontWeight: FontWeight.w600)),
       ),
     ),
     chipTheme: base.chipTheme.copyWith(
       selectedColor: SatColors.evergreen,
       checkmarkColor: Colors.white,
       secondaryLabelStyle: const TextStyle(
-          fontFamily: body, fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+          fontFamily: body,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: Colors.white),
       labelStyle: const TextStyle(
-          fontFamily: body, fontSize: 13, fontWeight: FontWeight.w600, color: SatColors.ink),
+          fontFamily: body,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: SatColors.ink),
       showCheckmark: false,
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
@@ -108,7 +120,8 @@ ThemeData satDashboardTheme() {
       shape: pill,
       elevation: 1,
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(color: SatColors.evergreen),
+    progressIndicatorTheme:
+        const ProgressIndicatorThemeData(color: SatColors.evergreen),
     popupMenuTheme: PopupMenuThemeData(
       color: Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -117,8 +130,10 @@ ThemeData satDashboardTheme() {
           side: const BorderSide(color: SatColors.line)),
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: SatColors.ink, borderRadius: BorderRadius.circular(8)),
-      textStyle: const TextStyle(fontFamily: body, fontSize: 12, color: Colors.white),
+      decoration: BoxDecoration(
+          color: SatColors.ink, borderRadius: BorderRadius.circular(8)),
+      textStyle:
+          const TextStyle(fontFamily: body, fontSize: 12, color: Colors.white),
     ),
   );
 }

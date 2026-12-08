@@ -32,7 +32,8 @@ class StatCard extends StatelessWidget {
         color: highlight ? SatColors.mint : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: highlight ? SatColors.mintBorder : SatColors.line),
+          side: BorderSide(
+              color: highlight ? SatColors.mintBorder : SatColors.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -87,12 +88,19 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, fg) = switch (status) {
       OrderStatus.placed => (const Color(0xFFFEF3C7), const Color(0xFF92400E)),
-      OrderStatus.cancelled => (const Color(0xFFFEE2E2), const Color(0xFFB91C1C)),
+      OrderStatus.cancelled => (
+          const Color(0xFFFEE2E2),
+          const Color(0xFFB91C1C)
+        ),
       OrderStatus.completed => (const Color(0xFFF2F4F6), SatColors.muted),
-      OrderStatus.pendingPayment => (const Color(0xFFFFEDD5), const Color(0xFF9A5B00)),
+      OrderStatus.pendingPayment => (
+          const Color(0xFFFFEDD5),
+          const Color(0xFF9A5B00)
+        ),
       _ => (const Color(0xFFD1FAE5), SatColors.evergreen),
     };
-    return Pill(status == OrderStatus.placed ? 'New' : status.label, bg: bg, fg: fg);
+    return Pill(status == OrderStatus.placed ? 'New' : status.label,
+        bg: bg, fg: fg);
   }
 }
 
@@ -185,7 +193,11 @@ class EmptyState extends StatelessWidget {
   final String? message;
   final Widget? action;
   const EmptyState(
-      {super.key, required this.icon, required this.title, this.message, this.action});
+      {super.key,
+      required this.icon,
+      required this.title,
+      this.message,
+      this.action});
 
   @override
   Widget build(BuildContext context) {
@@ -198,7 +210,8 @@ class EmptyState extends StatelessWidget {
             Container(
               width: 72,
               height: 72,
-              decoration: const BoxDecoration(color: SatColors.mint, shape: BoxShape.circle),
+              decoration: const BoxDecoration(
+                  color: SatColors.mint, shape: BoxShape.circle),
               child: Icon(icon, size: 34, color: SatColors.evergreen),
             ),
             const SizedBox(height: 16),
@@ -269,7 +282,8 @@ void showOk(BuildContext context, String msg) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content: Row(
       children: [
-        const Icon(Icons.check_circle_outline, color: SatColors.sprout, size: 20),
+        const Icon(Icons.check_circle_outline,
+            color: SatColors.sprout, size: 20),
         const SizedBox(width: 10),
         Expanded(child: Text(msg)),
       ],

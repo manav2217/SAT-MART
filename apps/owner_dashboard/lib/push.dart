@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:js_interop';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -60,6 +62,10 @@ class DashboardPush extends ChangeNotifier {
       // the page instead of showing a system notification, so show it here.
       FirebaseMessaging.onMessage.listen(_showForeground);
 
+      // FCM delivers this browser's id (Firebase Installation ID) here after
+      // register(), and again whenever it changes.
+      FirebaseMessaging.instance.onRegistered.listen(_onRegistered);
+
       final settings =
           await FirebaseMessaging.instance.getNotificationSettings();
       blocked = settings.authorizationStatus == AuthorizationStatus.denied;
@@ -67,7 +73,6 @@ class DashboardPush extends ChangeNotifier {
       if (settings.authorizationStatus == AuthorizationStatus.authorized) {
         await enable();
       }
-      FirebaseMessaging.instance.onTokenRefresh.listen(_register);
     } catch (e) {
       logError(e, null, 'dashboard push init');
       available = false;
@@ -85,15 +90,38 @@ class DashboardPush extends ChangeNotifier {
       final s = await FirebaseMessaging.instance.requestPermission();
       blocked = s.authorizationStatus == AuthorizationStatus.denied;
       if (s.authorizationStatus == AuthorizationStatus.authorized) {
-        final token =
-            await FirebaseMessaging.instance.getToken(vapidKey: _vapidKey);
-        if (token != null) await _register(token);
+        _wanted = true;
+        final pending = _pending = Completer<String>();
+        await FirebaseMessaging.instance.register(vapidKey: _vapidKey);
+        final id = await pending.future.timeout(const Duration(seconds: 20));
+        await _register(id);
       }
     } catch (e) {
       error = friendlyError(e);
     } finally {
       busy = false;
       notifyListeners();
+    }
+  }
+
+  /// Alerts were turned on in this session (so a changed id is re-registered).
+  bool _wanted = false;
+
+  /// Set while enable() waits for the id from register().
+  Completer<String>? _pending;
+
+  Future<void> _onRegistered(String id) async {
+    final pending = _pending;
+    if (pending != null && !pending.isCompleted) {
+      _pending = null;
+      pending.complete(id);
+      return;
+    }
+    if (!_wanted || id == _token) return;
+    try {
+      await _register(id);
+    } catch (e, st) {
+      logError(e, st, 'dashboard push re-register');
     }
   }
 
@@ -111,11 +139,12 @@ class DashboardPush extends ChangeNotifier {
     if (t == null) return;
     try {
       await supa.rpc('unregister_device_token', params: {'p_token': t});
-      await FirebaseMessaging.instance.deleteToken();
+      await FirebaseMessaging.instance.unregister();
     } catch (e) {
       logError(e, null, 'push disable');
     }
     _token = null;
+    _wanted = false;
     enabled = false;
     notifyListeners();
   }

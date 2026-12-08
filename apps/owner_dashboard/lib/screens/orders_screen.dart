@@ -190,7 +190,7 @@ class _OrderDetailState extends State<OrderDetail> {
       builder: (c) => AlertDialog(
         title: Text('Cancel order ${o.displayNo}?'),
         content: Text(o.isPaid
-            ? 'This order was paid online. Refund ${rupees(o.total)} from the Razorpay dashboard after cancelling.'
+            ? 'This order was paid online (${rupees(o.total)}). The customer will be asked to visit the store to get the money back.'
             : 'The customer will see the order as cancelled.'),
         actions: [
           TextButton(

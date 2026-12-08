@@ -95,7 +95,7 @@ The preview copy needs an absolute path to `packages/sat_core` in its `pubspec.y
 | Cart not saved after app close | `lib/cart.dart` | Planned improvement |
 | Live dashboard has old branding and icons | Cloudflare Pages | Redeploy |
 | Edge function error changes not deployed | `supabase/functions` | Deploy `create-order` and `verify-payment` |
-| Phone logs are only visible with a cable (`adb logcat`) | customer app | Add a crash reporter (e.g. Firebase Crashlytics) through `errorLogSink` |
+| Error reports | `app_errors` table | Both apps send anonymised reports via `ErrorReporter` (sat_core). View them in Supabase > Table editor > app_errors |
 | Firebase token APIs deprecated | `push_service.dart`, `push.dart` | Still work |
 | Test orders in database | Supabase | Clean before launch |
 | Terms/Privacy are drafts | `legal_screen.dart` | Owner approval needed |

@@ -8,6 +8,7 @@ import 'screens/shell.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppConfig.initSupabase();
+  ErrorReporter.install(app: 'dashboard');
   runApp(const OwnerDashboard());
 }
 
@@ -69,7 +70,7 @@ class _AuthGateState extends State<AuthGate> {
               );
             }
             final profile = snap.data;
-            if (profile == null || !profile.isStaff) {
+            if (profile == null || !profile.canUseDashboard) {
               return _NoAccess(onRetry: () => setState(() => _profile = null));
             }
             return DashboardShell(profile: profile);
@@ -85,7 +86,7 @@ class _NoAccess extends StatelessWidget {
   final VoidCallback onRetry;
   const _NoAccess({
     this.message =
-        'This account does not have dashboard access. Ask the owner to set your role to staff.',
+        'This account does not have dashboard access. Ask an admin to add you on the Staff page.',
     required this.onRetry,
   });
 

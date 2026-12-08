@@ -95,6 +95,11 @@ void main() {
       expect(itemImagePath('a.jpg', now), isNot(itemImagePath('b.jpg', now)));
     });
 
+    test('banners go to their own folder', () {
+      expect(itemImagePath('wide.png', now, folder: 'banners'),
+          matches(RegExp(r'^banners/\d+-\d+\.png$')));
+    });
+
     test('same file later gets a new path (no overwrite needed)', () {
       expect(itemImagePath('a.jpg', now),
           isNot(itemImagePath('a.jpg', now.add(const Duration(seconds: 1)))));

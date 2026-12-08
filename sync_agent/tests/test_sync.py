@@ -181,6 +181,48 @@ class FixReport(unittest.TestCase):
         self.assertFalse((base / "fix_in_toc.csv").exists())
 
 
+class CounterItems(unittest.TestCase):
+    def test_default_loose_items(self):
+        rule = sync.skip_rule({})
+        for n in ("TEA", "tea", " Masala ", "WHEAT", "BISCUIT", "CAKE", "SAT MART 1", "SAT  MART 1"):
+            self.assertTrue(rule({"code": "1", "name": n}), n)
+
+    def test_real_products_are_kept(self):
+        rule = sync.skip_rule({})
+        for n in ("TATA TEA 500GM", "TEA MASALA 50GM", "PARLE BISCUIT", "SAT MART DABUR AMLA 275ML", "CAKE RUSK"):
+            self.assertFalse(rule({"code": "1", "name": n}), n)
+
+    def test_config_adds_names_and_codes(self):
+        rule = sync.skip_rule({"skip_names": ["loose sugar"], "skip_codes": [31588, " 999 "]})
+        self.assertTrue(rule({"code": "5", "name": "LOOSE  SUGAR"}))
+        self.assertTrue(rule({"code": "31588", "name": "anything"}))
+        self.assertTrue(rule({"code": "999", "name": "x"}))
+        self.assertTrue(rule({"code": "5", "name": "TEA"}), "defaults still apply")
+        self.assertFalse(rule({"code": "5", "name": "SUGAR 1KG"}))
+
+
+class ShortOutput(unittest.TestCase):
+    def run_read(self, n_bad, verbose=False):
+        orig = sync.read_csv
+        sync.read_csv = lambda src, cols: [
+            {"code": str(i), "name": f"ITEM {i}", "price": 10.0, "mrp": 1089.0} for i in range(n_bad)]
+        try:
+            with self.assertLogs("sat-sync", level="WARNING") as cm:
+                sync.read_source({"source": {"type": "csv", "path": "x"}, "fix_report": None,
+                                  "_verbose": verbose})
+        finally:
+            sync.read_csv = orig
+        return cm.output
+
+    def test_few_lines_by_default(self):
+        out = self.run_read(40)
+        self.assertLessEqual(len(out), 7)
+        self.assertTrue(any("and 35 more" in l for l in out))
+
+    def test_verbose_lists_everything(self):
+        self.assertEqual(len(self.run_read(12, verbose=True)), 13)
+
+
 class Clean(unittest.TestCase):
     def test_trims(self):
         self.assertEqual(sync.clean("  Atta "), "Atta")
@@ -306,7 +348,12 @@ class ReadSource(unittest.TestCase):
     SRC = {"type": "csv", "path": "x"}
 
     def cfg(self, **extra):
-        return {"source": self.SRC, "categorize": False, **extra}
+        return {"source": self.SRC, "categorize": False, "fix_report": None, **extra}
+
+    def test_counter_items_skipped(self):
+        self.rows = [{"code": "1", "name": "TEA", "price": 1.0},
+                     {"code": "2", "name": "TATA TEA 250GM", "price": 120.0}]
+        self.assertEqual([r["code"] for r in sync.read_source(self.cfg())], ["2"])
 
     def setUp(self):
         self.rows = []

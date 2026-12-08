@@ -1,0 +1,174 @@
+# Runs every test on each pull request and on each push to the production
+# branch. Deploys only from the production branch (develop for now), only when
+# the tests pass, and only for the parts that changed.
+#
+# To change the production branch later, replace "develop" in the three places
+# marked PRODUCTION BRANCH below.
+#
+# Secrets live in the GitHub environment named "development"
+# (Settings > Environments > development > Environment secrets):
+#   ENV_JSON               contents of config/env.json (public app config)
+#   CLOUDFLARE_API_TOKEN   Cloudflare token with "Cloudflare Pages: Edit"
+#   CLOUDFLARE_ACCOUNT_ID  Cloudflare account id
+#   SUPABASE_ACCESS_TOKEN  Supabase personal access token (deploys edge functions)
+#   SUPABASE_DB_PASSWORD   Supabase database password (applies migrations)
+name: CI
+
+on:
+  push:
+    branches: [develop] # PRODUCTION BRANCH
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer pull request run replaces the older one. Production runs are never
+  # cancelled halfway, so a migration is not interrupted.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FLUTTER_VERSION: "3.50.1"
+  SUPABASE_PROJECT_REF: kfobeshnenottibqvbkw
+  CF_PAGES_PROJECT: satmart-dashboard
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      dashboard: ${{ steps.filter.outputs.dashboard }}
+      functions: ${{ steps.filter.outputs.functions }}
+      migrations: ${{ steps.filter.outputs.migrations }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            dashboard:
+              - 'apps/owner_dashboard/**'
+              - 'packages/sat_core/**'
+              - '.github/workflows/ci.yml'
+            functions:
+              - 'supabase/functions/**'
+              - 'supabase/config.toml'
+              - '.github/workflows/ci.yml'
+            migrations:
+              - 'supabase/migrations/**'
+              - '.github/workflows/ci.yml'
+
+  flutter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Shared package
+        working-directory: packages/sat_core
+        run: flutter pub get && flutter analyze --no-fatal-infos && flutter test
+      - name: Customer app
+        working-directory: apps/customer_app
+        run: flutter pub get && flutter analyze --no-fatal-infos && flutter test
+      - name: Owner dashboard
+        working-directory: apps/owner_dashboard
+        run: flutter pub get && flutter analyze --no-fatal-infos && flutter test
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sync agent
+        working-directory: sync_agent
+        run: python -m unittest discover -s tests -v
+
+  deno-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Edge function tests
+        working-directory: supabase/functions
+        run: deno test --allow-env --allow-net=127.0.0.1
+
+  db-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start a throwaway local database (all migrations + seed)
+        run: supabase db start
+      - name: Database tests (pgTAP)
+        run: supabase test db
+
+  deploy-dashboard:
+    needs: [changes, flutter-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.changes.outputs.dashboard == 'true' # PRODUCTION BRANCH
+    runs-on: ubuntu-latest
+    environment: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Write app config from secret
+        env:
+          ENV_JSON: ${{ secrets.ENV_JSON }}
+        run: |
+          test -n "$ENV_JSON" || { echo "::error::ENV_JSON secret is missing"; exit 1; }
+          mkdir -p config && printf '%s' "$ENV_JSON" > config/env.json
+          python3 apps/owner_dashboard/tool/gen_firebase_web_config.py
+      - name: Build
+        working-directory: apps/owner_dashboard
+        run: flutter pub get && flutter build web --release --dart-define-from-file=../../config/env.json
+      # --branch=main is the Cloudflare Pages production environment of the
+      # project, not the git branch. Leave it as main.
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy apps/owner_dashboard/build/web --project-name=${{ env.CF_PAGES_PROJECT }} --branch=main --commit-hash=${{ github.sha }}
+
+  # Database first, then functions, so a function never goes live before the
+  # tables and columns it needs.
+  deploy-backend:
+    needs: [changes, deno-tests, db-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && (needs.changes.outputs.functions == 'true' || needs.changes.outputs.migrations == 'true') # PRODUCTION BRANCH
+    runs-on: ubuntu-latest
+    environment: development
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Apply new database migrations
+        if: needs.changes.outputs.migrations == 'true'
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        # Applies only migrations the live database has not seen yet. No seed
+        # data, and Vault secrets are left alone (scripts/setup_notify_secret.sh
+        # owns those).
+        run: |
+          test -n "$SUPABASE_DB_PASSWORD" || { echo "::error::SUPABASE_DB_PASSWORD secret is missing"; exit 1; }
+          echo "Migrations to apply:"
+          supabase db push --remote="$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --skip-vault --dry-run
+          supabase db push --remote="$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --skip-vault --yes
+      - name: Deploy edge functions
+        if: needs.changes.outputs.functions == 'true'
+        # config.toml keeps verify_jwt per function (webhook and notify stay public).
+        run: |
+          supabase functions deploy create-order verify-payment manage-staff notify razorpay-webhook send-sms \
+            --project-ref "$SUPABASE_PROJECT_REF" --use-api

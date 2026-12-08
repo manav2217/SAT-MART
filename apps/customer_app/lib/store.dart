@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 class StoreState extends ChangeNotifier {
   StoreSettings settings = const StoreSettings();
   List<ProductCategory> categories = [];
+  List<PromoBanner> banners = [];
   bool loading = true;
   String? error;
   int catalogVersion = 0;
@@ -29,7 +30,7 @@ class StoreState extends ChangeNotifier {
   StoreState() {
     // Live updates from the dashboard (and the Turnover Center sync).
     _channel = supa.channel('catalog-changes');
-    for (final table in ['items', 'categories', 'store_settings']) {
+    for (final table in ['items', 'categories', 'store_settings', 'banners']) {
       _channel!.onPostgresChanges(
         event: PostgresChangeEvent.all,
         schema: 'public',
@@ -64,6 +65,12 @@ class StoreState extends ChangeNotifier {
           await Future.wait([CatalogApi.settings(), CatalogApi.categories()]);
       settings = results[0] as StoreSettings;
       categories = results[1] as List<ProductCategory>;
+      // Banners are optional: a problem loading them never blocks the store.
+      try {
+        banners = await CatalogApi.banners();
+      } catch (e, st) {
+        logError(e, st, 'banners');
+      }
       error = null;
       _retrySeconds = 2;
       if (offline) {

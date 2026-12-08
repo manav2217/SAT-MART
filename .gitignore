@@ -1,4 +1,5 @@
 # Secrets
+credentials/
 config/env.json
 sync_agent/config.json
 supabase/.env
@@ -36,3 +37,6 @@ metadata
 # Real item exports from Turnover Center (keep the bundled sample)
 sync_agent/*.csv
 !sync_agent/sample_items.csv
+
+# Sync agent logs on the shop PC
+sync_agent/logs/

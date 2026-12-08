@@ -51,6 +51,29 @@ class Item {
   int get discountPercent =>
       mrp > price && mrp > 0 ? (((mrp - price) / mrp) * 100).round() : 0;
 
+  /// Same shape as a Supabase row (so [Item.fromJson] reads it back).
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'external_id': externalId,
+        'barcode': barcode,
+        'name': name,
+        'description': description,
+        'category_id': categoryId,
+        if (categoryName != null) 'categories': {'name': categoryName},
+        'brand': brand,
+        'unit': unit,
+        'mrp': mrp,
+        'price': price,
+        'stock': stock,
+        'gst_rate': gstRate,
+        'image_url': imageUrl,
+        'is_active': isActive,
+        'is_featured': isFeatured,
+        'discontinued': discontinued,
+        'source': source,
+        'synced_at': syncedAt?.toUtc().toIso8601String(),
+      };
+
   factory Item.fromJson(Map<String, dynamic> j) => Item(
         id: j['id'] as String,
         externalId: j['external_id'] as String?,

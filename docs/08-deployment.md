@@ -74,7 +74,39 @@ Android build settings (`android/app/build.gradle.kts`): compileSdk at least 37 
 
 Not done. Needs: Apple Developer account, bundle ID `com.satmart.customerApp` registered, `GoogleService-Info.plist`, APNs key uploaded to Firebase, signing set in Xcode, TestFlight.
 
-## 8.7 Helper scripts
+## 8.7 CI/CD (GitHub Actions)
+
+`.github/workflows/ci.yml` runs on every pull request and on every push to the production branch (`develop` for now):
+
+| Job | What |
+|---|---|
+| flutter-tests | `flutter analyze` + `flutter test` in `sat_core`, customer app, dashboard |
+| python-tests | Sync agent unit tests |
+| deno-tests | Edge function tests (`supabase/functions/tests`) |
+| db-tests | Starts a throwaway local database (all migrations + seed) and runs the pgTAP tests in `supabase/tests` |
+| deploy-dashboard | Only on `develop`, when the dashboard or `sat_core` changed, after Flutter tests pass |
+| deploy-backend | Only on `develop`, when `supabase/migrations` or `supabase/functions` changed, after Deno and database tests pass. Applies new migrations first (`supabase db push`, no seed data, Vault untouched), then deploys the edge functions |
+
+Database migrations **are applied to the live database automatically** on merge to `develop`. Review them in the pull request: there is no automatic rollback, so undo a bad migration with a new migration.
+
+Secrets are stored as environment secrets in a GitHub environment named `development` (GitHub > Settings > Environments > development), limited to the `develop` branch:
+
+| Secret | Value |
+|---|---|
+| `ENV_JSON` | Contents of `config/env.json` (`gh secret set ENV_JSON < config/env.json`) |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare > My Profile > API Tokens > "Edit Cloudflare Workers" template, or a custom token with Account > Cloudflare Pages > Edit |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard > Workers & Pages > Account ID |
+| `SUPABASE_ACCESS_TOKEN` | Supabase > Account > Access Tokens |
+| `SUPABASE_DB_PASSWORD` | Supabase > Project Settings > Database > Database password (reset it there if lost) |
+
+## 8.8 Android release signing
+
+- Store id: `com.satmart.app` (cannot change after publishing).
+- Run `./scripts/create_upload_key.sh` once. It creates `android/upload-keystore.jks` and `android/key.properties` (both ignored by git). Back up the `.jks` file and its password.
+- Without `key.properties` release builds fall back to the debug key (fine for testing, rejected by the Play Store).
+- Firebase: add an Android app with id `com.satmart.app` and replace `android/app/google-services.json`.
+
+## 8.9 Helper scripts
 
 | Script | Purpose |
 |---|---|

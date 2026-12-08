@@ -25,11 +25,25 @@ export function customerMessage(o: Order, store: string): PushMessage | null {
     ready_for_pickup: [`Order ${n} is ready for pickup`, `Please collect it from ${store}.`],
     completed: [pickup ? `Order ${n} picked up` : `Order ${n} delivered`, `Thank you for shopping with ${store}!`],
     cancelled: [`Order ${n} was cancelled`, o.payment_status === "paid"
-      ? "Your online payment will be refunded. Contact the store if you have questions."
+      ? "Please visit the store to get your online payment back."
       : "Contact the store if you have any questions."],
   };
   const t = m[o.status];
   return t ? { title: t[0], body: t[1], data: { order_id: o.id, status: o.status } } : null;
+}
+
+/** For delivery staff: a home-delivery order is packed and ready to take out. */
+export function deliveryMessage(o: Order, oldStatus: string | null, link?: string): PushMessage | null {
+  if (o.fulfillment !== "delivery" || o.status !== "packed" || oldStatus === "packed") return null;
+  const pay = o.payment_method === "cod" && o.payment_status !== "paid"
+    ? `Collect ${rupees(o.total)} cash`
+    : "Already paid";
+  return {
+    title: `Order #${o.order_no} ready for delivery`,
+    body: [o.customer_name, pay].filter(Boolean).join(" · "),
+    data: { order_id: o.id, status: o.status },
+    link,
+  };
 }
 
 export function staffMessage(o: Order, oldStatus: string | null, link?: string): PushMessage | null {

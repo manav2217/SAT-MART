@@ -19,6 +19,15 @@
 
 Top bar: notification bell (`widgets/notifications_button.dart`) with unread count, recent new/cancelled orders, and a switch to turn on browser order alerts.
 
+### Staff roles
+
+| Role | Sees |
+|---|---|
+| Admin (`owner`, older `staff`) | Every page, including **Banners** (home-screen carousel) and **Staff** (add people, set Admin/Delivery, reset passwords, remove access) |
+| Delivery (`delivery`) | Only **Deliveries**: home-delivery orders that are packed or on the way, plus today's deliveries. Buttons: Start delivery, Cash received, Delivered. Gets a notification when an order is packed |
+
+Staff accounts are email + password, created on the Staff page (edge function `manage-staff`). Everyone can change their own password from the account menu. Database side: migration `20261205000000_delivery_role.sql`.
+
 ## 6.2 Order steps available to staff
 
 ```mermaid

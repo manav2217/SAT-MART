@@ -9,6 +9,7 @@ import '../widgets/category_style.dart';
 import '../widgets/item_card.dart';
 import '../widgets/search_pill.dart';
 import '../widgets/status_views.dart';
+import '../widgets/banner_carousel.dart';
 import 'account_screen.dart';
 import 'address_form_screen.dart';
 import 'item_list_screen.dart';
@@ -110,6 +111,21 @@ class _HomeScreenState extends State<HomeScreen> {
                     const ItemListScreen(title: 'Search', searchMode: true)),
               ),
             ),
+            if (store.banners.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: BannerCarousel(
+                  banners: store.banners,
+                  onTap: (b) {
+                    final c = store.categories
+                        .where((c) => c.id == b.categoryId)
+                        .firstOrNull;
+                    if (c != null) {
+                      _open(ItemListScreen(title: c.name, categoryId: c.id));
+                    }
+                  },
+                ),
+              ),
             if (store.categories.isNotEmpty)
               SizedBox(
                 height: 112,

@@ -15,7 +15,7 @@ class LegalScreen extends StatelessWidget {
   final LegalDoc doc;
   const LegalScreen(this.doc, {super.key});
 
-  static const _updated = '28 November 2026';
+  static const _updated = '5 December 2026';
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +42,7 @@ class LegalScreen extends StatelessWidget {
             (
               'Prices and stock',
               'Prices, offers and stock are taken from our shop billing system and can change. '
-                  'If an item becomes unavailable after you order, we will tell you and adjust or refund that item.'
+                  'If an item becomes unavailable after you order, we will tell you and adjust the order. Refunds for online payments are given at the store.'
             ),
             (
               'Orders',
@@ -53,7 +53,7 @@ class LegalScreen extends StatelessWidget {
               'Payment',
               'You can pay online (handled securely by Razorpay; we never see your card or UPI PIN) '
                   'or pay by cash/UPI on delivery or at the store, where offered. '
-                  'Refunds for online payments go back to the original payment method.'
+                  'If an order you paid online is cancelled, please visit the store to get your money back.'
             ),
             (
               'Delivery and pickup',
@@ -66,7 +66,8 @@ class LegalScreen extends StatelessWidget {
             (
               'What we collect',
               'Your mobile number (to sign in), your name if you add it, the delivery addresses you save, '
-                  'your orders, and a device token so we can send order notifications.'
+                  'your orders, a device id so we can send order notifications, and error reports '
+                  'without personal details (to fix problems in the app).'
             ),
             (
               'Why we use it',

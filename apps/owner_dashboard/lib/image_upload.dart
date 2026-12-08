@@ -38,8 +38,7 @@ String checkItemImage({required String fileName, required int sizeBytes}) {
   }
   final type = _contentTypes[ext];
   if (type == null) {
-    throw const ImageCheckException(
-        'Please choose a JPG, PNG or WEBP photo.');
+    throw const ImageCheckException('Please choose a JPG, PNG or WEBP photo.');
   }
   if (sizeBytes <= 0) {
     throw const ImageCheckException(
@@ -53,12 +52,13 @@ String checkItemImage({required String fileName, required int sizeBytes}) {
   return type;
 }
 
-/// Unique storage path for a new item photo, e.g. `items/1732790000000-123.jpg`.
+/// Unique storage path for a new photo, e.g. `items/1732790000000-123.jpg`.
 /// Paths are never reused, so uploads don't need overwrite ("upsert") rights.
-String itemImagePath(String fileName, DateTime now) {
+/// [folder] is `items` for product photos and `banners` for home banners.
+String itemImagePath(String fileName, DateTime now, {String folder = 'items'}) {
   var ext = imageExtension(fileName);
   if (ext == 'jpeg') ext = 'jpg';
   final stamp = now.millisecondsSinceEpoch;
   final tag = (fileName.hashCode ^ now.microsecond).abs() % 1000000;
-  return 'items/$stamp-$tag.$ext';
+  return '$folder/$stamp-$tag.$ext';
 }

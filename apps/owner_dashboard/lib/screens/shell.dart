@@ -6,12 +6,31 @@ import 'package:sat_core/sat_core.dart';
 import '../push.dart';
 import '../widgets/notifications_button.dart';
 
+import 'banners_screen.dart';
 import 'categories_screen.dart';
+import 'delivery_screen.dart';
 import 'items_screen.dart';
 import 'orders_screen.dart';
 import 'overview_screen.dart';
 import 'settings_screen.dart';
+import 'staff_screen.dart';
 import 'sync_screen.dart';
+
+enum _Section {
+  overview(Icons.dashboard_outlined, 'Overview'),
+  orders(Icons.receipt_long_outlined, 'Orders'),
+  items(Icons.inventory_2_outlined, 'Items'),
+  categories(Icons.category_outlined, 'Categories'),
+  banners(Icons.view_carousel_outlined, 'Banners'),
+  staff(Icons.badge_outlined, 'Staff'),
+  sync(Icons.sync, 'Sync'),
+  settings(Icons.settings_outlined, 'Settings'),
+  deliveries(Icons.delivery_dining_outlined, 'Deliveries');
+
+  const _Section(this.icon, this.label);
+  final IconData icon;
+  final String label;
+}
 
 class DashboardShell extends StatefulWidget {
   final Profile profile;
@@ -33,14 +52,19 @@ class _DashboardShellState extends State<DashboardShell> {
     if (mounted) setState(() {});
   }
 
-  static const _sections = [
-    (Icons.dashboard_outlined, 'Overview'),
-    (Icons.receipt_long_outlined, 'Orders'),
-    (Icons.inventory_2_outlined, 'Items'),
-    (Icons.category_outlined, 'Categories'),
-    (Icons.sync, 'Sync'),
-    (Icons.settings_outlined, 'Settings'),
-  ];
+  /// Admins see every page; delivery staff only their deliveries.
+  late final List<_Section> _sections = widget.profile.isAdmin
+      ? const [
+          _Section.overview,
+          _Section.orders,
+          _Section.items,
+          _Section.categories,
+          _Section.banners,
+          _Section.staff,
+          _Section.sync,
+          _Section.settings,
+        ]
+      : const [_Section.deliveries];
 
   @override
   void initState() {
@@ -48,6 +72,8 @@ class _DashboardShellState extends State<DashboardShell> {
     _push.addListener(_onPushChanged);
     _push.onOpenOrder = (orderId) {
       if (!mounted) return;
+      if (!widget.profile.isAdmin)
+        return; // the Deliveries page already lists it
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -59,6 +85,8 @@ class _DashboardShellState extends State<DashboardShell> {
       );
     };
     _push.init();
+    if (!widget.profile.isAdmin)
+      return; // order badge and staff alerts are admin-only
     // Live count of new (unconfirmed) orders for the Orders badge.
     // Filter client-side: a server-side status filter would never drop an
     // order whose status changes away from "placed".
@@ -116,18 +144,23 @@ class _DashboardShellState extends State<DashboardShell> {
     super.dispose();
   }
 
-  Widget _page() => switch (_index) {
-        0 => OverviewScreen(onOpenOrders: () => setState(() => _index = 1)),
-        1 => const OrdersScreen(),
-        2 => const ItemsScreen(),
-        3 => const CategoriesScreen(),
-        4 => const SyncScreen(),
-        _ => const SettingsScreen(),
+  Widget _page() => switch (_sections[_index]) {
+        _Section.overview => OverviewScreen(
+            onOpenOrders: () =>
+                setState(() => _index = _sections.indexOf(_Section.orders))),
+        _Section.orders => const OrdersScreen(),
+        _Section.items => const ItemsScreen(),
+        _Section.categories => const CategoriesScreen(),
+        _Section.banners => const BannersScreen(),
+        _Section.staff => StaffScreen(me: widget.profile),
+        _Section.sync => const SyncScreen(),
+        _Section.settings => const SettingsScreen(),
+        _Section.deliveries => const DeliveryScreen(),
       };
 
   Widget _icon(int i) {
-    final icon = Icon(_sections[i].$1);
-    if (i == 1 && _newOrders > 0) {
+    final icon = Icon(_sections[i].icon);
+    if (_sections[i] == _Section.orders && _newOrders > 0) {
       return Badge(label: Text('$_newOrders'), child: icon);
     }
     return icon;
@@ -138,7 +171,7 @@ class _DashboardShellState extends State<DashboardShell> {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 900;
     final extended = width >= 1200;
-    final title = Text(_sections[_index].$2);
+    final title = Text(_sections[_index].label);
     final who = widget.profile.fullName ?? widget.profile.email ?? '';
     final account = PopupMenuButton<String>(
       tooltip: 'Account',
@@ -154,16 +187,38 @@ class _DashboardShellState extends State<DashboardShell> {
       itemBuilder: (_) => [
         PopupMenuItem(
             enabled: false,
-            child: Text(widget.profile.fullName ?? widget.profile.email ?? '')),
+            child: Text(
+                '${widget.profile.fullName ?? widget.profile.email ?? ''} · ${widget.profile.roleLabel}')),
+        const PopupMenuItem(value: 'password', child: Text('Change password')),
         const PopupMenuItem(value: 'out', child: Text('Sign out')),
       ],
       onSelected: (v) {
+        if (v == 'password') changeMyPassword(context);
         if (v == 'out') {
           // Stop sending this account's order alerts to this browser.
           _push.disable().whenComplete(() => supa.auth.signOut());
         }
       },
     );
+
+    // A single page (delivery staff): no menu needed.
+    if (_sections.length == 1) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Row(children: [
+            Image.asset(SatBrand.logoMark, width: 32, height: 32),
+            const SizedBox(width: 10),
+            title,
+          ]),
+          actions: [
+            NotificationsButton(push: _push),
+            account,
+            const SizedBox(width: 8)
+          ],
+        ),
+        body: _page(),
+      );
+    }
 
     if (!wide) {
       return Scaffold(
@@ -185,7 +240,7 @@ class _DashboardShellState extends State<DashboardShell> {
             ),
             for (var i = 0; i < _sections.length; i++)
               NavigationDrawerDestination(
-                  icon: _icon(i), label: Text(_sections[i].$2)),
+                  icon: _icon(i), label: Text(_sections[i].label)),
           ],
         ),
         body: _page(),
@@ -213,7 +268,7 @@ class _DashboardShellState extends State<DashboardShell> {
             destinations: [
               for (var i = 0; i < _sections.length; i++)
                 NavigationRailDestination(
-                    icon: _icon(i), label: Text(_sections[i].$2)),
+                    icon: _icon(i), label: Text(_sections[i].label)),
             ],
           ),
           const VerticalDivider(width: 1, color: SatColors.line),

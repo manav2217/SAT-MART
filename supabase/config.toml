@@ -13,10 +13,18 @@ verify_jwt = true
 [functions.verify-payment]
 verify_jwt = true
 
+# Admins only (the handler checks the caller's role).
+[functions.manage-staff]
+verify_jwt = true
+
 # Razorpay calls this without a Supabase JWT; the handler checks Razorpay's signature instead.
 [functions.razorpay-webhook]
 verify_jwt = false
 
 # Called by the orders_notify database trigger; checks x-webhook-secret instead of a user JWT.
 [functions.notify]
+verify_jwt = false
+
+# Supabase Auth's Send SMS hook calls this; the handler checks the hook's signature instead of a user JWT.
+[functions.send-sms]
 verify_jwt = false
